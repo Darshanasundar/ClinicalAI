@@ -1,369 +1,442 @@
-import { useState, useEffect } from 'react'
+import { useState, useMemo } from 'react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, BarChart, Bar } from 'recharts'
-import DengueDailyDataModal from './DengueDailyDataModal'
 
-interface DayPatientRow {
-  patient_id: string
-  trial_day: number
+export interface PatientInfo {
+  id: string
+  age: number
+  gender: 'Male' | 'Female'
+  status: 'Pending' | 'In Progress' | 'Completed'
+}
+
+export interface ClinicalFormData {
+  // Vitals
   temperature: string
-  platelets: string
-  wbc: string
+  heartRate: string
+  bloodPressure: string
+  respiratoryRate: string
+  spo2: string
+  // Blood Investigations
+  plateletCount: string
+  wbcCount: string
   hematocrit: string
-  blood_pressure: string
-  symptoms: string
-  adverse_event: string
-  data_status: 'Not Entered' | 'Draft' | 'Submitted' | 'Complete' | 'Withdrawn'
-  monitoring_status: string
-  record: any
+  hemoglobin: string
+  // Dengue Tests
+  ns1Antigen: 'Positive' | 'Negative'
+  dengueIgm: 'Positive' | 'Negative'
+  dengueIgg: 'Positive' | 'Negative'
+  // Symptoms
+  hasFever: boolean
+  hasHeadache: boolean
+  hasMusclePain: boolean
+  hasJointPain: boolean
+  hasNausea: boolean
+  hasVomiting: boolean
+  hasAbdominalPain: boolean
+  hasRash: boolean
+  hasBleeding: boolean
+  hasFatigue: boolean
+  // Treatment & Observation
+  fluidIntake: string
+  medication: string
+  adverseEvents: string
+  physicianNotes: string
+  completedAt?: string
 }
 
-interface DaySummary {
-  trial_id: string
-  day_number: number
-  total_enrolled: number
-  active_patients: number
-  withdrawn_patients: number
-  data_completed: number
-  data_pending: number
-  safety_alerts: number
-  improving_count: number
-  review_count: number
-  completion_pct: number
-  is_day_complete: boolean
-  patients: DayPatientRow[]
+const INITIAL_PATIENTS: PatientInfo[] = [
+  { id: 'P001', age: 24, gender: 'Male', status: 'Pending' },
+  { id: 'P002', age: 31, gender: 'Female', status: 'Pending' },
+  { id: 'P003', age: 28, gender: 'Male', status: 'Pending' },
+  { id: 'P004', age: 35, gender: 'Female', status: 'Pending' },
+  { id: 'P005', age: 22, gender: 'Male', status: 'Pending' }
+]
+
+// Predefined realistic 7-day demo clinical values for each patient
+const DEMO_PRESETS: Record<string, Record<number, Partial<ClinicalFormData>>> = {
+  P001: {
+    1: { temperature: '38.2', heartRate: '92', bloodPressure: '118/76', respiratoryRate: '20', spo2: '98', plateletCount: '145000', wbcCount: '5200', hematocrit: '42', hemoglobin: '13.8', ns1Antigen: 'Positive', dengueIgm: 'Positive', dengueIgg: 'Negative', hasFever: true, hasHeadache: true, hasMusclePain: true, hasJointPain: false, hasNausea: true, hasVomiting: false, hasAbdominalPain: false, hasRash: true, hasBleeding: false, hasFatigue: true, fluidIntake: '2.5', medication: 'Supportive treatment + DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Patient stable and under observation.' },
+    2: { temperature: '38.0', heartRate: '88', bloodPressure: '118/74', respiratoryRate: '19', spo2: '98', plateletCount: '140000', wbcCount: '4800', hematocrit: '43', hemoglobin: '14.0', ns1Antigen: 'Positive', dengueIgm: 'Positive', dengueIgg: 'Negative', hasFever: true, hasHeadache: true, hasMusclePain: true, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: true, hasBleeding: false, hasFatigue: true, fluidIntake: '2.8', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Moderate fatigue, mild headache.' },
+    3: { temperature: '37.6', heartRate: '84', bloodPressure: '120/76', respiratoryRate: '18', spo2: '99', plateletCount: '148000', wbcCount: '5400', hematocrit: '41', hemoglobin: '13.7', ns1Antigen: 'Positive', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: true, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: true, fluidIntake: '2.5', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Platelet nadir passed. Appetite improving.' },
+    4: { temperature: '37.2', heartRate: '80', bloodPressure: '116/74', respiratoryRate: '18', spo2: '99', plateletCount: '155000', wbcCount: '5900', hematocrit: '40', hemoglobin: '13.5', ns1Antigen: 'Negative', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.5', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Afebrile for 24 hours. Good hydration.' },
+    5: { temperature: '36.9', heartRate: '78', bloodPressure: '118/76', respiratoryRate: '17', spo2: '99', plateletCount: '165000', wbcCount: '6200', hematocrit: '39', hemoglobin: '13.4', ns1Antigen: 'Negative', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.2', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Convalescent phase. Normal activities resumed.' },
+    6: { temperature: '36.7', heartRate: '76', bloodPressure: '120/78', respiratoryRate: '16', spo2: '99', plateletCount: '178000', wbcCount: '6600', hematocrit: '38', hemoglobin: '13.4', ns1Antigen: 'Negative', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.0', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Platelets surging. Complete defervescence.' },
+    7: { temperature: '36.6', heartRate: '74', bloodPressure: '118/76', respiratoryRate: '16', spo2: '100', plateletCount: '190000', wbcCount: '7100', hematocrit: '38', hemoglobin: '13.5', ns1Antigen: 'Negative', dengueIgm: 'Negative', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.0', medication: 'Protocol completed', adverseEvents: 'None', physicianNotes: 'Primary endpoint achieved. Full recovery.' }
+  },
+  P002: {
+    1: { temperature: '38.6', heartRate: '96', bloodPressure: '114/72', respiratoryRate: '21', spo2: '97', plateletCount: '132000', wbcCount: '4600', hematocrit: '44', hemoglobin: '12.8', ns1Antigen: 'Positive', dengueIgm: 'Positive', dengueIgg: 'Negative', hasFever: true, hasHeadache: true, hasMusclePain: true, hasJointPain: false, hasNausea: true, hasVomiting: false, hasAbdominalPain: true, hasRash: false, hasBleeding: false, hasFatigue: true, fluidIntake: '2.6', medication: 'DENV-01 Antiviral 600mg BID + Oral Rehydration', adverseEvents: 'None', physicianNotes: 'Acute viremia. Strict fluid balance.' },
+    2: { temperature: '38.2', heartRate: '92', bloodPressure: '112/70', respiratoryRate: '20', spo2: '98', plateletCount: '125000', wbcCount: '4400', hematocrit: '44.5', hemoglobin: '13.0', ns1Antigen: 'Positive', dengueIgm: 'Positive', dengueIgg: 'Negative', hasFever: true, hasHeadache: true, hasMusclePain: false, hasJointPain: false, hasNausea: true, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: true, fluidIntake: '2.8', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'Mild nausea', physicianNotes: 'Platelet nadir. Monitoring hematocrit.' },
+    3: { temperature: '37.8', heartRate: '86', bloodPressure: '116/72', respiratoryRate: '18', spo2: '98', plateletCount: '130000', wbcCount: '5000', hematocrit: '42', hemoglobin: '12.7', ns1Antigen: 'Positive', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: true, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: true, fluidIntake: '2.5', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Nausea resolved. Temperature settling.' },
+    4: { temperature: '37.3', heartRate: '82', bloodPressure: '118/74', respiratoryRate: '18', spo2: '99', plateletCount: '142000', wbcCount: '5600', hematocrit: '40', hemoglobin: '12.5', ns1Antigen: 'Negative', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.4', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Defervescence confirmed. Platelets rising.' },
+    5: { temperature: '37.0', heartRate: '78', bloodPressure: '116/74', respiratoryRate: '17', spo2: '99', plateletCount: '155000', wbcCount: '6100', hematocrit: '39', hemoglobin: '12.4', ns1Antigen: 'Negative', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: true, hasBleeding: false, hasFatigue: false, fluidIntake: '2.2', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Mild convalescent rash on arms.' },
+    6: { temperature: '36.8', heartRate: '76', bloodPressure: '118/76', respiratoryRate: '16', spo2: '99', plateletCount: '170000', wbcCount: '6500', hematocrit: '38', hemoglobin: '12.5', ns1Antigen: 'Negative', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.0', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Platelets normalized (>150k).' },
+    7: { temperature: '36.6', heartRate: '72', bloodPressure: '116/74', respiratoryRate: '16', spo2: '100', plateletCount: '185000', wbcCount: '6900', hematocrit: '37', hemoglobin: '12.6', ns1Antigen: 'Negative', dengueIgm: 'Negative', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.0', medication: 'Final study visit', adverseEvents: 'None', physicianNotes: 'Trial completed. Good treatment response.' }
+  },
+  P003: {
+    1: { temperature: '37.9', heartRate: '88', bloodPressure: '122/78', respiratoryRate: '19', spo2: '98', plateletCount: '158000', wbcCount: '5600', hematocrit: '41', hemoglobin: '14.2', ns1Antigen: 'Positive', dengueIgm: 'Positive', dengueIgg: 'Negative', hasFever: true, hasHeadache: true, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: true, fluidIntake: '2.5', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Early intervention. Mild symptoms.' },
+    2: { temperature: '37.7', heartRate: '85', bloodPressure: '120/76', respiratoryRate: '18', spo2: '98', plateletCount: '154000', wbcCount: '5500', hematocrit: '41.5', hemoglobin: '14.1', ns1Antigen: 'Positive', dengueIgm: 'Positive', dengueIgg: 'Negative', hasFever: true, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.5', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Hemodynamically stable.' },
+    3: { temperature: '37.4', heartRate: '82', bloodPressure: '122/78', respiratoryRate: '18', spo2: '99', plateletCount: '162000', wbcCount: '5900', hematocrit: '40', hemoglobin: '14.0', ns1Antigen: 'Positive', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.4', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Afebrile. Platelets stable.' },
+    4: { temperature: '37.0', heartRate: '78', bloodPressure: '120/76', respiratoryRate: '17', spo2: '99', plateletCount: '172000', wbcCount: '6300', hematocrit: '39', hemoglobin: '13.9', ns1Antigen: 'Negative', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.2', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'NS1 cleared.' },
+    5: { temperature: '36.8', heartRate: '76', bloodPressure: '118/76', respiratoryRate: '16', spo2: '99', plateletCount: '182000', wbcCount: '6700', hematocrit: '39', hemoglobin: '14.0', ns1Antigen: 'Negative', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.0', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Strong recovery progression.' },
+    6: { temperature: '36.6', heartRate: '74', bloodPressure: '120/78', respiratoryRate: '16', spo2: '100', plateletCount: '195000', wbcCount: '7200', hematocrit: '38', hemoglobin: '14.1', ns1Antigen: 'Negative', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.0', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Vitals optimal.' },
+    7: { temperature: '36.5', heartRate: '70', bloodPressure: '118/76', respiratoryRate: '16', spo2: '100', plateletCount: '208000', wbcCount: '7500', hematocrit: '38', hemoglobin: '14.2', ns1Antigen: 'Negative', dengueIgm: 'Negative', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.0', medication: 'Final Assessment', adverseEvents: 'None', physicianNotes: 'Primary endpoint exceeded.' }
+  },
+  P004: {
+    1: { temperature: '38.4', heartRate: '94', bloodPressure: '126/80', respiratoryRate: '20', spo2: '97', plateletCount: '121000', wbcCount: '4200', hematocrit: '45', hemoglobin: '13.1', ns1Antigen: 'Positive', dengueIgm: 'Positive', dengueIgg: 'Negative', hasFever: true, hasHeadache: true, hasMusclePain: true, hasJointPain: true, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: true, fluidIntake: '2.7', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'High fever, arthralgia. Closely observed.' },
+    2: { temperature: '38.1', heartRate: '90', bloodPressure: '124/78', respiratoryRate: '19', spo2: '98', plateletCount: '118000', wbcCount: '4400', hematocrit: '45', hemoglobin: '13.2', ns1Antigen: 'Positive', dengueIgm: 'Positive', dengueIgg: 'Negative', hasFever: true, hasHeadache: true, hasMusclePain: true, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: true, fluidIntake: '2.6', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Platelet nadir reached.' },
+    3: { temperature: '37.7', heartRate: '85', bloodPressure: '122/76', respiratoryRate: '18', spo2: '98', plateletCount: '128000', wbcCount: '4900', hematocrit: '43', hemoglobin: '13.0', ns1Antigen: 'Positive', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: true, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.5', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Joint pain resolved. Vitals improving.' },
+    4: { temperature: '37.2', heartRate: '80', bloodPressure: '120/76', respiratoryRate: '17', spo2: '99', plateletCount: '140000', wbcCount: '5400', hematocrit: '41', hemoglobin: '12.8', ns1Antigen: 'Negative', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.4', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Afebrile. Platelets rising steadily.' },
+    5: { temperature: '36.9', heartRate: '77', bloodPressure: '118/74', respiratoryRate: '17', spo2: '99', plateletCount: '154000', wbcCount: '5900', hematocrit: '40', hemoglobin: '12.7', ns1Antigen: 'Negative', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.2', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Platelets > 150k.' },
+    6: { temperature: '36.7', heartRate: '75', bloodPressure: '120/76', respiratoryRate: '16', spo2: '99', plateletCount: '168000', wbcCount: '6400', hematocrit: '39', hemoglobin: '12.8', ns1Antigen: 'Negative', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.0', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Clinical status excellent.' },
+    7: { temperature: '36.6', heartRate: '72', bloodPressure: '118/74', respiratoryRate: '16', spo2: '100', plateletCount: '182000', wbcCount: '6800', hematocrit: '38', hemoglobin: '12.9', ns1Antigen: 'Negative', dengueIgm: 'Negative', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.0', medication: 'Study Completed', adverseEvents: 'None', physicianNotes: 'Full resolution.' }
+  },
+  P005: {
+    1: { temperature: '37.7', heartRate: '86', bloodPressure: '116/74', respiratoryRate: '18', spo2: '98', plateletCount: '167000', wbcCount: '5800', hematocrit: '40', hemoglobin: '14.5', ns1Antigen: 'Positive', dengueIgm: 'Positive', dengueIgg: 'Negative', hasFever: true, hasHeadache: true, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: true, fluidIntake: '2.4', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Mild illness. Favorable baseline.' },
+    2: { temperature: '37.5', heartRate: '82', bloodPressure: '116/72', respiratoryRate: '18', spo2: '99', plateletCount: '164000', wbcCount: '5900', hematocrit: '40.5', hemoglobin: '14.4', ns1Antigen: 'Positive', dengueIgm: 'Positive', dengueIgg: 'Negative', hasFever: true, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.4', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Stable vitals.' },
+    3: { temperature: '37.2', heartRate: '80', bloodPressure: '118/74', respiratoryRate: '17', spo2: '99', plateletCount: '175000', wbcCount: '6400', hematocrit: '39', hemoglobin: '14.3', ns1Antigen: 'Positive', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.3', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Afebrile. Platelets rising.' },
+    4: { temperature: '36.9', heartRate: '76', bloodPressure: '116/72', respiratoryRate: '16', spo2: '99', plateletCount: '188000', wbcCount: '6800', hematocrit: '38', hemoglobin: '14.2', ns1Antigen: 'Negative', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.2', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Antigen negative.' },
+    5: { temperature: '36.7', heartRate: '74', bloodPressure: '118/74', respiratoryRate: '16', spo2: '100', plateletCount: '200000', wbcCount: '7200', hematocrit: '38', hemoglobin: '14.2', ns1Antigen: 'Negative', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.0', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Excellent recovery.' },
+    6: { temperature: '36.5', heartRate: '72', bloodPressure: '116/74', respiratoryRate: '16', spo2: '100', plateletCount: '215000', wbcCount: '7600', hematocrit: '37', hemoglobin: '14.3', ns1Antigen: 'Negative', dengueIgm: 'Positive', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.0', medication: 'DENV-01 Antiviral 600mg BID', adverseEvents: 'None', physicianNotes: 'Normal leukocyte and platelet counts.' },
+    7: { temperature: '36.5', heartRate: '68', bloodPressure: '116/72', respiratoryRate: '15', spo2: '100', plateletCount: '228000', wbcCount: '8000', hematocrit: '37', hemoglobin: '14.4', ns1Antigen: 'Negative', dengueIgm: 'Negative', dengueIgg: 'Positive', hasFever: false, hasHeadache: false, hasMusclePain: false, hasJointPain: false, hasNausea: false, hasVomiting: false, hasAbdominalPain: false, hasRash: false, hasBleeding: false, hasFatigue: false, fluidIntake: '2.0', medication: 'Protocol complete', adverseEvents: 'None', physicianNotes: 'Complete recovery.' }
+  }
 }
 
-interface TrialState {
-  trial_id: string
-  title: string
-  disease: string
-  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED'
-  current_day: number
-  total_days: number
-  completed_days: number[]
-  unlocked_days: number[]
-  start_date: string
-  expected_completion: string
-  enrolled_count: number
-  active_count: number
-  withdrawn_count: number
-  completed_count: number
-  progress_pct: number
-  current_day_completed_patients: number
-  current_day_required_patients: number
-  can_complete_current_day: boolean
+const EMPTY_FORM: ClinicalFormData = {
+  temperature: '',
+  heartRate: '',
+  bloodPressure: '',
+  respiratoryRate: '',
+  spo2: '',
+  plateletCount: '',
+  wbcCount: '',
+  hematocrit: '',
+  hemoglobin: '',
+  ns1Antigen: 'Negative',
+  dengueIgm: 'Negative',
+  dengueIgg: 'Negative',
+  hasFever: false,
+  hasHeadache: false,
+  hasMusclePain: false,
+  hasJointPain: false,
+  hasNausea: false,
+  hasVomiting: false,
+  hasAbdominalPain: false,
+  hasRash: false,
+  hasBleeding: false,
+  hasFatigue: false,
+  fluidIntake: '',
+  medication: 'DENV-01 Antiviral 600mg BID',
+  adverseEvents: 'None',
+  physicianNotes: ''
 }
 
 interface Props {
-  trialId: string
-  disease?: string
-  onProceedToEndpoints: () => void
-  onInspectPatient?: (pid: string) => void
+  trialId?: string
+  onProceedToEndpoints?: () => void
 }
 
-export default function DengueTrialExecutionView({
-  trialId,
-  onProceedToEndpoints: _onProceedToEndpoints,
-  onInspectPatient: _onInspectPatient
-}: Props) {
-  const [activeTab, setActiveTab] = useState<'WORKFLOW' | 'FINAL_RESULTS' | 'ML_ANALYSIS' | 'FINAL_REPORT'>('WORKFLOW')
-  const [trialState, setTrialState] = useState<TrialState | null>(null)
-  const [selectedDay, setSelectedDay] = useState<number>(1)
-  const [dayData, setDayData] = useState<DaySummary | null>(null)
-  const [submittingDay, setSubmittingDay] = useState(false)
+export default function DengueTrialExecutionView({ }: Props) {
+  // In-Memory Prototype State: always resets on fresh mount
+  const [currentDay, setCurrentDay] = useState<number>(1)
+  const [completedDays, setCompletedDays] = useState<number[]>([])
+  
+  // 35-record dataset: patientId -> day (1..7) -> ClinicalFormData
+  const [trialRecords, setTrialRecords] = useState<Record<string, Record<number, ClinicalFormData>>>({})
+  
+  // Active UI View: 'EXECUTION' or 'RESULTS'
+  const [viewMode, setViewMode] = useState<'EXECUTION' | 'RESULTS'>('EXECUTION')
+  
+  // Data Entry Form Modal State
+  const [selectedPatient, setSelectedPatient] = useState<PatientInfo | null>(null)
+  const [formData, setFormData] = useState<ClinicalFormData>(EMPTY_FORM)
+  const [formErrors, setFormErrors] = useState<string[]>([])
+  const [quickFillNotice, setQuickFillNotice] = useState<string | null>(null)
+  const [notification, setNotification] = useState<string | null>(null)
   const [lockedNotice, setLockedNotice] = useState<string | null>(null)
-  
-  // Matrix, Stats, & ML Data
-  const [matrixData, setMatrixData] = useState<any[]>([])
-  const [dayByDayStats, setDayByDayStats] = useState<any>(null)
-  const [mlEvaluation, setMlEvaluation] = useState<any>(null)
+  const [viewingRecord, setViewingRecord] = useState<{ patient: PatientInfo; day: number; data: ClinicalFormData } | null>(null)
 
-  // Modals & Drawers
-  const [editPatientModal, setEditPatientModal] = useState<DayPatientRow | null>(null)
-  const [drawerPatient, setDrawerPatient] = useState<string | null>(null)
-  const [drawerTimeline, setDrawerTimeline] = useState<any | null>(null)
-  
-  // Withdrawal Modal State
-  const [withdrawModalPatient, setWithdrawModalPatient] = useState<string | null>(null)
-  const [withdrawReason, setWithdrawReason] = useState<string>('Subject requested study withdrawal')
-  const [withdrawing, setWithdrawing] = useState(false)
+  // Chart filter state for results
+  const [selectedChartPatient, setSelectedChartPatient] = useState<string>('ALL')
 
-  const fetchTrialState = async () => {
-    try {
-      const res = await fetch(`/api/followup/trial/${trialId}/state`)
-      if (res.ok) {
-        const json = await res.json()
-        setTrialState(json.state)
-        setSelectedDay(json.state.current_day || 1)
+  // Calculate completed & pending patients for the current day
+  const dayCompletedPatients = useMemo(() => {
+    return INITIAL_PATIENTS.filter(p => !!trialRecords[p.id]?.[currentDay])
+  }, [trialRecords, currentDay])
+
+  const dayPendingPatients = useMemo(() => {
+    return INITIAL_PATIENTS.filter(p => !trialRecords[p.id]?.[currentDay])
+  }, [trialRecords, currentDay])
+
+  // Total completed records out of 35
+  const totalCompletedRecords = useMemo(() => {
+    let count = 0
+    INITIAL_PATIENTS.forEach(p => {
+      for (let d = 1; d <= 7; d++) {
+        if (trialRecords[p.id]?.[d]) {
+          count++
+        }
       }
-    } catch (err) {
-      console.error('Error loading trial state:', err)
+    })
+    return count
+  }, [trialRecords])
+
+  const overallProgressPct = Math.round((totalCompletedRecords / 35) * 100)
+  const todayProgressPct = Math.round((dayCompletedPatients.length / 5) * 100)
+  const isTrialCompleted = totalCompletedRecords === 35
+
+  // Open Data Entry Form for a patient
+  const handleOpenForm = (patient: PatientInfo) => {
+    setSelectedPatient(patient)
+    setFormErrors([])
+    setQuickFillNotice(null)
+    const existing = trialRecords[patient.id]?.[currentDay]
+    if (existing) {
+      setFormData(existing)
+    } else {
+      setFormData(EMPTY_FORM)
     }
   }
 
-  const fetchDayData = async (dayNum: number) => {
-    try {
-      const res = await fetch(`/api/followup/trial/${trialId}/day/${dayNum}`)
-      if (res.ok) {
-        const json = await res.json()
-        setDayData(json)
-      }
-    } catch (err) {
-      console.error('Error loading daily data:', err)
+  // ⚡ Quick Fill Demo Data
+  const handleQuickFill = () => {
+    if (!selectedPatient) return
+    const preset = DEMO_PRESETS[selectedPatient.id]?.[currentDay]
+    if (preset) {
+      setFormData({
+        ...EMPTY_FORM,
+        ...preset,
+        completedAt: undefined
+      })
+      setQuickFillNotice('Demo data populated successfully. Review the values and submit the assessment.')
+      setTimeout(() => setQuickFillNotice(null), 4000)
     }
   }
 
-  const fetchMatrixAndML = async () => {
-    try {
-      const [mRes, sRes, mlRes] = await Promise.all([
-        fetch(`/api/followup/trial/${trialId}/matrix`),
-        fetch(`/api/analysis/day-by-day-stats?trial_id=${trialId}`),
-        fetch(`/api/analysis/ml-drug-evaluation?trial_id=${trialId}`)
-      ])
-      if (mRes.ok) setMatrixData(await mRes.json())
-      if (sRes.ok) setDayByDayStats(await sRes.json())
-      if (mlRes.ok) setMlEvaluation(await mlRes.json())
-    } catch (err) {
-      console.error('Error loading matrix/ML data:', err)
+  // Form Validation & Submission
+  const handleSaveAndComplete = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedPatient) return
+
+    const errors: string[] = []
+    const tempNum = parseFloat(formData.temperature)
+    const pltNum = parseInt(formData.plateletCount, 10)
+    const wbcNum = parseInt(formData.wbcCount, 10)
+    const hctNum = parseFloat(formData.hematocrit)
+
+    if (!formData.temperature.trim() || isNaN(tempNum) || tempNum <= 0 || tempNum > 45) {
+      errors.push('Please enter a valid body temperature (e.g. 38.2 °C).')
     }
-  }
-
-  useEffect(() => {
-    fetchTrialState()
-    fetchMatrixAndML()
-  }, [trialId])
-
-  useEffect(() => {
-    if (selectedDay) {
-      fetchDayData(selectedDay)
+    if (!formData.plateletCount.trim() || isNaN(pltNum) || pltNum <= 0) {
+      errors.push('Platelet Count is required and must be a positive number.')
     }
-  }, [selectedDay, trialId])
+    if (!formData.wbcCount.trim() || isNaN(wbcNum) || wbcNum <= 0) {
+      errors.push('WBC Count is required and must be a positive number.')
+    }
+    if (!formData.hematocrit.trim() || isNaN(hctNum) || hctNum <= 0 || hctNum > 100) {
+      errors.push('Hematocrit (%) is required (e.g. 42%).')
+    }
+    if (!formData.bloodPressure.trim() || !/^\d{2,3}\/\d{2,3}$/.test(formData.bloodPressure.trim())) {
+      errors.push('Please enter a valid Blood Pressure format (e.g. 118/76 mmHg).')
+    }
 
-  const handleDaySelect = (dayNum: number) => {
-    const isUnlocked = trialState?.unlocked_days?.includes(dayNum) || dayNum === 1
-    if (!isUnlocked) {
-      setLockedNotice(`🔒 Day ${dayNum} is locked. Please complete and save previous trial days first.`)
-      setTimeout(() => setLockedNotice(null), 4000)
+    if (errors.length > 0) {
+      setFormErrors(errors)
       return
     }
-    setLockedNotice(null)
-    setSelectedDay(dayNum)
-  }
 
-  const handleDataSavedSuccess = async (dayCompleted?: boolean) => {
-    await fetchDayData(selectedDay)
-    const stateRes = await fetch(`/api/followup/trial/${trialId}/state`)
-    if (stateRes.ok) {
-      const sJson = await stateRes.json()
-      setTrialState(sJson.state)
-      if (dayCompleted && sJson.state.current_day > selectedDay) {
-        setSelectedDay(sJson.state.current_day)
+    // Save record in in-memory state
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    const recordToSave: ClinicalFormData = {
+      ...formData,
+      completedAt: nowTime
+    }
+
+    const updatedRecords = {
+      ...trialRecords,
+      [selectedPatient.id]: {
+        ...(trialRecords[selectedPatient.id] || {}),
+        [currentDay]: recordToSave
       }
     }
-    fetchMatrixAndML()
+
+    setTrialRecords(updatedRecords)
+    setSelectedPatient(null)
+    setFormData(EMPTY_FORM)
+    setNotification(`${selectedPatient.id} — Day ${currentDay} completed successfully.`)
+    setTimeout(() => setNotification(null), 3500)
+
+    // Check if this submission completes Day currentDay (all 5 patients)
+    const completedForThisDay = INITIAL_PATIENTS.filter(p => !!updatedRecords[p.id]?.[currentDay])
+    if (completedForThisDay.length === 5) {
+      // Day is complete
+      const newCompletedDays = Array.from(new Set([...completedDays, currentDay]))
+      setCompletedDays(newCompletedDays)
+      
+      if (currentDay < 7) {
+        const nextDay = currentDay + 1
+        setCurrentDay(nextDay)
+        setNotification(`✓ Day ${currentDay} Completed! Automatically unlocking Day ${nextDay}.`)
+      }
+    }
   }
 
-  const handleBatchFillRemaining = async () => {
-    setSubmittingDay(true)
-    try {
-      const res = await fetch(`/api/followup/trial/${trialId}/batch-save/${selectedDay}`, {
-        method: 'POST'
-      })
-      if (res.ok) {
-        await fetchDayData(selectedDay)
-        // Check if complete
-        const cRes = await fetch(`/api/followup/trial/${trialId}/complete-day/${selectedDay}`, {
-          method: 'POST'
-        })
-        if (cRes.ok) {
-          const json = await cRes.json()
-          setTrialState(json.state)
-          const nextDay = Math.min(json.state.total_days, selectedDay + 1)
-          setSelectedDay(nextDay)
-          fetchDayData(nextDay)
+  // Timeline Day Click Handler
+  const handleTimelineDayClick = (day: number) => {
+    if (day === currentDay) return
+    const isCompleted = completedDays.includes(day)
+    const isUnlocked = day === 1 || completedDays.includes(day - 1)
+    
+    if (isCompleted) {
+      setCurrentDay(day)
+      setLockedNotice(null)
+    } else if (isUnlocked && day <= currentDay) {
+      setCurrentDay(day)
+      setLockedNotice(null)
+    } else {
+      setLockedNotice(`🔒 Day ${day} is locked. Complete all 5 patient assessments for Day ${day - 1} before proceeding.`)
+      setTimeout(() => setLockedNotice(null), 4000)
+    }
+  }
+
+  // Aggregate Chart Data for Results View
+  const chartData = useMemo(() => {
+    return [1, 2, 3, 4, 5, 6, 7].map(d => {
+      const point: any = { day: `Day ${d}` }
+      INITIAL_PATIENTS.forEach(p => {
+        const rec = trialRecords[p.id]?.[d]
+        if (rec) {
+          point[`${p.id}_temp`] = parseFloat(rec.temperature)
+          point[`${p.id}_plt`] = parseInt(rec.plateletCount, 10)
+          point[`${p.id}_wbc`] = parseInt(rec.wbcCount, 10)
+          point[`${p.id}_hct`] = parseFloat(rec.hematocrit)
         }
-        fetchMatrixAndML()
-      }
-    } catch (err) {
-      console.error('Error batch filling day:', err)
-    } finally {
-      setSubmittingDay(false)
-    }
-  }
-
-  const handleResetTrial = async () => {
-    if (!confirm('Reset trial progress to Day 1 pending for a clean live demo run?')) return
-    try {
-      const res = await fetch(`/api/followup/trial/${trialId}/reset`, { method: 'POST' })
-      if (res.ok) {
-        const json = await res.json()
-        setTrialState(json.state)
-        setSelectedDay(1)
-        fetchDayData(1)
-        fetchMatrixAndML()
-        setActiveTab('WORKFLOW')
-      }
-    } catch (err) {
-      console.error('Error resetting trial:', err)
-    }
-  }
-
-  const handleOpenPatientDrawer = async (pid: string) => {
-    setDrawerPatient(pid)
-    try {
-      const res = await fetch(`/api/followup/patient/${pid}?trial_id=${trialId}`)
-      if (res.ok) {
-        setDrawerTimeline(await res.json())
-      }
-    } catch (err) {
-      console.error('Error loading patient drawer:', err)
-    }
-  }
-
-  const handleWithdrawConfirm = async () => {
-    if (!withdrawModalPatient) return
-    setWithdrawing(true)
-    try {
-      const res = await fetch(`/api/followup/trial/${trialId}/withdraw-patient`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          patient_id: withdrawModalPatient,
-          reason: withdrawReason
-        })
       })
-      if (res.ok) {
-        setWithdrawModalPatient(null)
-        await fetchTrialState()
-        await fetchDayData(selectedDay)
-        fetchMatrixAndML()
-      }
-    } catch (err) {
-      console.error('Error withdrawing patient:', err)
-    } finally {
-      setWithdrawing(false)
-    }
-  }
+      // Cohort averages
+      const temps = INITIAL_PATIENTS.map(p => parseFloat(trialRecords[p.id]?.[d]?.temperature || '0')).filter(v => v > 0)
+      const plts = INITIAL_PATIENTS.map(p => parseInt(trialRecords[p.id]?.[d]?.plateletCount || '0', 10)).filter(v => v > 0)
+      const wbcs = INITIAL_PATIENTS.map(p => parseInt(trialRecords[p.id]?.[d]?.wbcCount || '0', 10)).filter(v => v > 0)
+      const hcts = INITIAL_PATIENTS.map(p => parseFloat(trialRecords[p.id]?.[d]?.hematocrit || '0')).filter(v => v > 0)
 
-  const isAll7DaysCompleted = trialState?.completed_days?.length === 7 || (trialState?.completed_days?.includes(7) && dayData?.data_pending === 0)
-
-  // Filter pending vs completed patients for the current day
-  const pendingPatients = dayData?.patients.filter(p => p.data_status !== 'Submitted' && p.data_status !== 'Complete' && p.data_status !== 'Withdrawn') || []
-  const completedPatients = dayData?.patients.filter(p => p.data_status === 'Submitted' || p.data_status === 'Complete') || []
-  const withdrawnPatients = dayData?.patients.filter(p => p.data_status === 'Withdrawn') || []
-
-  // Progress metrics
-  const totalEnrolled = trialState?.enrolled_count || 5
-  const activeCount = trialState?.active_count || (dayData?.active_patients ?? 5)
-  const dayCompletedCount = completedPatients.length
-  const dayPendingCount = pendingPatients.length
-  const dayProgressPct = activeCount > 0 ? Math.round((dayCompletedCount / activeCount) * 100) : 0
-  const overallProgressPct = trialState?.progress_pct || 0
+      point['Avg_temp'] = temps.length ? +(temps.reduce((a, b) => a + b, 0) / temps.length).toFixed(1) : null
+      point['Avg_plt'] = plts.length ? Math.round(plts.reduce((a, b) => a + b, 0) / plts.length) : null
+      point['Avg_wbc'] = wbcs.length ? Math.round(wbcs.reduce((a, b) => a + b, 0) / wbcs.length) : null
+      point['Avg_hct'] = hcts.length ? +(hcts.reduce((a, b) => a + b, 0) / hcts.length).toFixed(1) : null
+      return point
+    })
+  }, [trialRecords])
 
   return (
-    <div>
-      {/* Top Header & Sub-Nav */}
-      <div className="view-title-row">
+    <div style={{ maxWidth: '1280px', margin: '0 auto', paddingBottom: '3rem' }}>
+      {/* 3. PAGE HEADER */}
+      <div className="view-title-row" style={{ alignItems: 'flex-start' }}>
         <div>
-          <h1 className="view-title">7-Day Dengue Clinical Trial Management Dashboard</h1>
-          <p className="view-subtitle">
-            Sequential day-by-day clinical data entry, biomarker monitoring, and ML-based efficacy adjudication for Protocol {trialId}.
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.25rem' }}>
+            <h1 className="view-title" style={{ margin: 0 }}>Clinical Trial Execution</h1>
+            <span className="badge badge-purple" style={{ fontSize: '0.75rem', fontWeight: 700 }}>
+              DEMO MODE
+            </span>
+          </div>
+          <p className="view-subtitle" style={{ margin: 0 }}>
+            Dengue Clinical Trial — Patient Monitoring & Data Collection
           </p>
+          <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+            <span><strong>Trial ID:</strong> DNG-TRIAL-001</span>
+            <span><strong>Phase:</strong> Phase II</span>
+            <span><strong>Patients:</strong> 5</span>
+            <span><strong>Duration:</strong> 7 Days</span>
+            <span><strong>Status:</strong> <strong style={{ color: isTrialCompleted ? 'var(--green)' : 'var(--accent-blue)' }}>{isTrialCompleted ? 'Completed' : 'In Progress'}</strong></span>
+          </div>
         </div>
+
         <div style={{ display: 'flex', gap: '0.75rem' }}>
-          <button className="btn btn-secondary btn-sm" onClick={handleResetTrial} title="Reset trial data for a fresh run">
-            🔄 Reset to Day 1
-          </button>
-          {isAll7DaysCompleted && (
+          {viewMode === 'RESULTS' ? (
+            <button className="btn btn-secondary" onClick={() => setViewMode('EXECUTION')}>
+              ← Back to Daily Execution
+            </button>
+          ) : (
             <button
-              className="btn btn-success"
-              style={{ fontWeight: 800 }}
-              onClick={() => setActiveTab('FINAL_RESULTS')}
+              className={`btn ${isTrialCompleted ? 'btn-success' : 'btn-secondary'}`}
+              disabled={!isTrialCompleted}
+              onClick={() => setViewMode('RESULTS')}
+              style={{ fontWeight: 700 }}
+              title={!isTrialCompleted ? 'Complete all 35 patient-day records to unlock' : 'View full results and ML insights'}
             >
-              🎉 View Final Results & ML Analysis →
+              {isTrialCompleted ? '🎉 View Final Results & ML Analysis →' : '🔒 Final Results (Complete 35/35)'}
             </button>
           )}
         </div>
       </div>
 
-      {/* Main Navigation Tabs */}
-      <div className="card" style={{ padding: '0.5rem 1rem', marginBottom: '1.25rem' }}>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              className={`btn btn-sm ${activeTab === 'WORKFLOW' ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => setActiveTab('WORKFLOW')}
-            >
-              ⏱️ Day-by-Day Workflow (Day 1 – 7)
-            </button>
-            <button
-              className={`btn btn-sm ${activeTab === 'FINAL_RESULTS' ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => {
-                fetchMatrixAndML()
-                setActiveTab('FINAL_RESULTS')
-              }}
-            >
-              📊 Final Results Dashboard
-            </button>
-            <button
-              className={`btn btn-sm ${activeTab === 'ML_ANALYSIS' ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => {
-                fetchMatrixAndML()
-                setActiveTab('ML_ANALYSIS')
-              }}
-            >
-              🤖 Machine Learning Analysis & SHAP
-            </button>
-            <button
-              className={`btn btn-sm ${activeTab === 'FINAL_REPORT' ? 'btn-primary' : 'btn-secondary'}`}
-              onClick={() => {
-                fetchMatrixAndML()
-                setActiveTab('FINAL_REPORT')
-              }}
-            >
-              📑 11-Section Final Report & PDF
-            </button>
-          </div>
-
-          <span className="badge badge-purple" style={{ fontSize: '0.8rem' }}>
-            Active Protocol: DENV-01 Antiviral 600mg BID
-          </span>
+      {/* Floating Notifications */}
+      {notification && (
+        <div className="card" style={{ background: '#F0FDF4', borderColor: '#BBF7D0', color: '#166534', padding: '0.75rem 1.25rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span style={{ fontSize: '1.1rem' }}>✓</span>
+          <span style={{ fontSize: '0.88rem', fontWeight: 600 }}>{notification}</span>
         </div>
-      </div>
+      )}
 
-      {/* Locked Day Warning Alert */}
       {lockedNotice && (
         <div className="card" style={{ background: '#FEF2F2', borderColor: '#FECACA', color: '#B91C1C', padding: '0.75rem 1.25rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span style={{ fontSize: '1.1rem' }}>⚠</span>
+          <span style={{ fontSize: '1.1rem' }}>🔒</span>
           <span style={{ fontSize: '0.88rem', fontWeight: 600 }}>{lockedNotice}</span>
         </div>
       )}
 
+      {/* 4. TRIAL OVERVIEW CARDS (4 Summary Cards) */}
+      <div className="summary-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', marginBottom: '1.25rem' }}>
+        <div className="summary-card">
+          <div className="summary-card-label">Enrolled Patients</div>
+          <div className="summary-card-value">5</div>
+          <div className="summary-card-sub">Active Study Cohort</div>
+        </div>
+
+        <div className="summary-card">
+          <div className="summary-card-label">Current Day</div>
+          <div className="summary-card-value" style={{ color: 'var(--accent-blue)' }}>Day {currentDay} / 7</div>
+          <div className="summary-card-sub">{currentDay === 1 ? 'Pre-Drug Baseline' : (currentDay === 7 ? 'Final Assessment' : 'Active Protocol')}</div>
+        </div>
+
+        <div className="summary-card">
+          <div className="summary-card-label">Today's Completion</div>
+          <div className="summary-card-value" style={{ color: dayPendingPatients.length === 0 ? 'var(--green)' : 'var(--accent-blue)' }}>
+            {dayCompletedPatients.length} / 5
+          </div>
+          <div className="summary-card-sub">{todayProgressPct}% Today's Assessment</div>
+        </div>
+
+        <div className="summary-card">
+          <div className="summary-card-label">Overall Progress</div>
+          <div className="summary-card-value" style={{ color: 'var(--purple-text)' }}>
+            {totalCompletedRecords} / 35
+          </div>
+          <div className="summary-card-sub">{overallProgressPct}% Total Protocol Progress</div>
+        </div>
+      </div>
+
       {/* ============================================================ */}
-      {/* 1. DAY-BY-DAY CLINICAL WORKFLOW VIEW                         */}
+      {/* VIEW MODE: EXECUTION WORKFLOW                                */}
       {/* ============================================================ */}
-      {activeTab === 'WORKFLOW' && (
-        <div>
-          {/* Top 7-Day Progress Stepper */}
+      {viewMode === 'EXECUTION' && (
+        <>
+          {/* 5. SEVEN-DAY TIMELINE */}
           <div className="card" style={{ marginBottom: '1.25rem' }}>
-            <div className="card-title" style={{ marginBottom: '1rem' }}>
-              <span>7-Day Sequential Clinical Protocol Timeline</span>
-              <span className="badge badge-blue">Day {selectedDay} Selected</span>
+            <div className="card-title" style={{ marginBottom: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>7-Day Clinical Protocol Timeline</span>
+              <span className="badge badge-blue">Day {currentDay} Active</span>
             </div>
 
             <div className="protocol-timeline">
               {[1, 2, 3, 4, 5, 6, 7].map(d => {
-                const isSelected = selectedDay === d
-                const isCompleted = trialState?.completed_days?.includes(d)
-                const isCurrent = d === (trialState?.current_day || 1) && !isCompleted
-                const isLocked = !isCompleted && !isCurrent
+                const isSelected = currentDay === d
+                const isCompleted = completedDays.includes(d)
+                const isUnlocked = d === 1 || completedDays.includes(d - 1)
+                const isCurrent = isSelected && !isCompleted
 
                 return (
                   <div
                     key={d}
                     className={`timeline-step ${isSelected ? 'active' : (isCompleted ? 'completed' : '')}`}
-                    style={{ cursor: isLocked ? 'not-allowed' : 'pointer', opacity: isLocked ? 0.5 : 1 }}
-                    onClick={() => handleDaySelect(d)}
+                    style={{ cursor: isUnlocked ? 'pointer' : 'not-allowed', opacity: isUnlocked ? 1 : 0.45 }}
+                    onClick={() => handleTimelineDayClick(d)}
                   >
                     <div
                       className="timeline-dot"
@@ -380,8 +453,8 @@ export default function DengueTrialExecutionView({
                       <div style={{ fontWeight: isSelected ? 800 : 600, color: isCurrent ? 'var(--accent-blue)' : (isCompleted ? 'var(--green-text)' : 'var(--text-muted)') }}>
                         Day {d}
                       </div>
-                      <div style={{ fontSize: '0.68rem', color: isCompleted ? 'var(--green-text)' : (isCurrent ? 'var(--accent-blue)' : 'var(--text-muted)') }}>
-                        {isCompleted ? '✓ Completed' : (isCurrent ? '● In Progress' : '🔒 Locked')}
+                      <div style={{ fontSize: '0.7rem', color: isCompleted ? 'var(--green-text)' : (isCurrent ? 'var(--accent-blue)' : 'var(--text-muted)') }}>
+                        {isCompleted ? '✓ Completed' : (isCurrent ? '● Active' : '🔒 Locked')}
                       </div>
                     </div>
                   </div>
@@ -390,686 +463,926 @@ export default function DengueTrialExecutionView({
             </div>
           </div>
 
-          {/* Real-time Progress Tracking Cards */}
-          <div className="summary-grid" style={{ gridTemplateColumns: 'repeat(6, 1fr)', marginBottom: '1.25rem' }}>
-            <div className="summary-card">
-              <div className="summary-card-label">Current Trial Day</div>
-              <div className="summary-card-value" style={{ color: 'var(--accent-blue)' }}>Day {selectedDay} of 7</div>
-              <div className="summary-card-sub">{selectedDay === 1 ? 'Baseline Phase' : (selectedDay === 7 ? 'Final Assessment' : 'Active Monitoring')}</div>
-            </div>
-
-            <div className="summary-card">
-              <div className="summary-card-label">Total Patients</div>
-              <div className="summary-card-value">{totalEnrolled}</div>
-              <div className="summary-card-sub">{withdrawnPatients.length} Withdrawn</div>
-            </div>
-
-            <div className="summary-card">
-              <div className="summary-card-label">Completed Today</div>
-              <div className="summary-card-value" style={{ color: 'var(--green)' }}>{dayCompletedCount} / {activeCount}</div>
-              <div className="summary-card-sub">{dayProgressPct}% Day Progress</div>
-            </div>
-
-            <div className="summary-card">
-              <div className="summary-card-label">Pending Today</div>
-              <div className="summary-card-value" style={{ color: dayPendingCount > 0 ? 'var(--red)' : 'var(--green)' }}>
-                {dayPendingCount} / {activeCount}
-              </div>
-              <div className="summary-card-sub">{dayPendingCount === 0 ? 'All Completed ✓' : 'Awaiting Entry'}</div>
-            </div>
-
-            <div className="summary-card">
-              <div className="summary-card-label">Day Progress</div>
-              <div className="summary-card-value" style={{ color: 'var(--accent-blue)' }}>{dayProgressPct}%</div>
-              <div className="summary-card-sub">Daily Gating Active</div>
-            </div>
-
-            <div className="summary-card">
-              <div className="summary-card-label">Overall Trial Progress</div>
-              <div className="summary-card-value" style={{ color: 'var(--purple-text)' }}>{overallProgressPct}%</div>
-              <div className="summary-card-sub">{trialState?.completed_days?.length || 0} of 7 Days Done</div>
-            </div>
-          </div>
-
-          {/* DAY 7 COMPLETION BANNER */}
-          {isAll7DaysCompleted && (
-            <div className="card" style={{ background: 'linear-gradient(135deg, #1E3A8A 0%, #0F2744 100%)', color: 'white', padding: '1.5rem', marginBottom: '1.25rem', textAlign: 'center' }}>
-              <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: '0 0 0.5rem 0', color: 'white' }}>
-                🎉 7-Day Clinical Trial Completed!
+          {/* 22. DAY 7 COMPLETION SUCCESS STATE */}
+          {isTrialCompleted && (
+            <div className="card" style={{ background: 'linear-gradient(135deg, #1E3A8A 0%, #0F2744 100%)', color: 'white', padding: '2rem', marginBottom: '1.5rem', textAlign: 'center' }}>
+              <h2 style={{ fontSize: '1.6rem', fontWeight: 800, margin: '0 0 0.5rem 0', color: 'white' }}>
+                🎉 Trial Execution Completed!
               </h2>
-              <p style={{ fontSize: '0.9rem', color: '#BFDBFE', maxWidth: '650px', margin: '0 auto 1.25rem auto' }}>
-                All {activeCount} active participants have successfully completed the 7-day protocol assessments.
-                Primary endpoint criteria (Platelets &ge; 100,000 /uL & Afebrile) have been adjudicated.
+              <p style={{ fontSize: '0.95rem', color: '#BFDBFE', maxWidth: '650px', margin: '0 auto 1.25rem auto' }}>
+                All 5 patients completed all 7 trial days. <strong>35 / 35 patient-day records completed (100% Trial Completion)</strong>.
               </p>
               <button
                 className="btn btn-success"
-                style={{ fontSize: '1rem', fontWeight: 800, padding: '0.75rem 2rem' }}
-                onClick={() => setActiveTab('FINAL_RESULTS')}
+                style={{ fontSize: '1.05rem', fontWeight: 800, padding: '0.75rem 2.2rem' }}
+                onClick={() => setViewMode('RESULTS')}
               >
                 🚀 View Final Results & ML Analysis →
               </button>
             </div>
           )}
 
-          {/* PENDING PATIENTS QUEUE */}
-          <div className="card" style={{ marginBottom: '1.25rem', borderColor: dayPendingCount > 0 ? '#FDE68A' : 'var(--border-light)' }}>
-            <div className="card-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div>
-                <span style={{ color: dayPendingCount > 0 ? '#B45309' : 'var(--green-text)' }}>
-                  {dayPendingCount > 0 ? `⏳ Day ${selectedDay} – Pending Patients: ${dayPendingCount}/${activeCount}` : `✓ Day ${selectedDay} – Completed (0 Pending)`}
-                </span>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginLeft: '0.75rem' }}>
-                  {dayPendingCount > 0 ? 'Click "+ Add Data" to enter daily clinical observations' : 'All active subjects submitted'}
-                </span>
+          {/* Main Layout Grid: Day Panel + Day Progress Sidebar */}
+          <div style={{ display: 'grid', gridTemplateColumns: '3fr 1fr', gap: '1.25rem' }}>
+            {/* LEFT: 6. CURRENT DAY PANEL & 7. PATIENT QUEUE */}
+            <div>
+              {/* Day Header Card */}
+              <div className="card" style={{ marginBottom: '1.25rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+                  <div>
+                    <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--primary-navy)' }}>
+                      Day {currentDay} — Patient Monitoring
+                    </h2>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '0.2rem' }}>
+                      5 Patients | <strong>{dayCompletedPatients.length} Completed</strong> | <strong>{dayPendingPatients.length} Pending</strong>
+                    </div>
+                  </div>
+
+                  <span className={`badge ${dayPendingPatients.length === 0 ? 'badge-green' : 'badge-amber'}`} style={{ fontSize: '0.85rem' }}>
+                    {dayPendingPatients.length === 0 ? `✓ Day ${currentDay} 100% Completed` : `Progress: ${todayProgressPct}%`}
+                  </span>
+                </div>
+
+                {/* Day Progress Bar */}
+                <div style={{ width: '100%', height: '8px', background: '#E2E8F0', borderRadius: '4px', overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      width: `${todayProgressPct}%`,
+                      height: '100%',
+                      background: dayPendingPatients.length === 0 ? 'var(--green)' : 'var(--accent-blue)',
+                      transition: 'width 0.4s ease'
+                    }}
+                  />
+                </div>
+
+                {dayPendingPatients.length === 0 && (
+                  <div style={{ marginTop: '1rem', padding: '0.75rem', background: '#F0FDF4', borderRadius: '6px', color: '#15803D', fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <span>✓ Day {currentDay} Completed:</span>
+                    <span>All 5 patients have completed today's clinical assessment. {currentDay < 7 ? `Day ${currentDay + 1} is now unlocked.` : 'All trial days completed!'}</span>
+                  </div>
+                )}
               </div>
 
-              {dayPendingCount > 0 && (
-                <button
-                  className="btn btn-secondary btn-sm"
-                  onClick={handleBatchFillRemaining}
-                  disabled={submittingDay}
-                  title="Expedite entry by auto-filling recommended clinical parameters for all remaining pending subjects"
-                >
-                  ⚡ {submittingDay ? 'Recording...' : `Quick-Fill All Remaining (${dayPendingCount})`}
-                </button>
-              )}
+              {/* 7. PATIENTS PENDING FOR DAY X */}
+              <div className="card" style={{ marginBottom: '1.25rem', borderColor: dayPendingPatients.length > 0 ? '#FDE68A' : 'var(--border-light)' }}>
+                <div className="card-title">
+                  <span>Patients Pending for Day {currentDay} ({dayPendingPatients.length} / 5)</span>
+                  {dayPendingPatients.length > 0 && (
+                    <span className="badge badge-amber">Awaiting Daily Assessment</span>
+                  )}
+                </div>
+
+                {dayPendingPatients.length === 0 ? (
+                  <div style={{ padding: '2rem', textAlign: 'center', color: '#15803D', background: '#F0FDF4', borderRadius: '8px' }}>
+                    <div style={{ fontSize: '1.1rem', fontWeight: 700 }}>✓ No Pending Patients</div>
+                    <div style={{ fontSize: '0.82rem', marginTop: '0.25rem', color: '#166534' }}>
+                      All 5 patients have completed Day {currentDay}.
+                    </div>
+                  </div>
+                ) : (
+                  <div className="table-container">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Patient</th>
+                          <th>Age</th>
+                          <th>Gender</th>
+                          <th>Status</th>
+                          <th>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dayPendingPatients.map(p => (
+                          <tr key={p.id}>
+                            <td style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
+                              <span style={{ color: 'var(--accent-blue)', fontSize: '0.95rem' }}>{p.id}</span>
+                            </td>
+                            <td>{p.age}</td>
+                            <td>{p.gender}</td>
+                            <td>
+                              <span className="badge badge-amber">🟡 Pending</span>
+                            </td>
+                            <td>
+                              <button
+                                className="btn btn-primary btn-sm"
+                                style={{ fontWeight: 700, padding: '0.35rem 0.85rem' }}
+                                onClick={() => handleOpenForm(p)}
+                              >
+                                Enter Data →
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* 15. COMPLETED TODAY */}
+              <div className="card">
+                <div className="card-title">
+                  <span>Completed Today ({dayCompletedPatients.length} / 5)</span>
+                  <span className="badge badge-green">{todayProgressPct}% Completed</span>
+                </div>
+
+                {dayCompletedPatients.length === 0 ? (
+                  <div style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+                    No patient assessments completed yet for Day {currentDay}. Click "Enter Data" above to begin.
+                  </div>
+                ) : (
+                  <div className="table-container">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Patient</th>
+                          <th>Body Temp</th>
+                          <th>Platelet Count</th>
+                          <th>WBC Count</th>
+                          <th>Blood Pressure</th>
+                          <th>Completion Time</th>
+                          <th>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dayCompletedPatients.map(p => {
+                          const record = trialRecords[p.id]?.[currentDay]
+                          return (
+                            <tr key={p.id}>
+                              <td style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
+                                <span style={{ color: 'var(--green)' }}>✓ {p.id}</span>
+                              </td>
+                              <td style={{ fontWeight: 600 }}>{record?.temperature}°C</td>
+                              <td style={{ fontWeight: 700, color: 'var(--accent-blue)' }}>
+                                {parseInt(record?.plateletCount || '0', 10).toLocaleString()} /µL
+                              </td>
+                              <td>{parseInt(record?.wbcCount || '0', 10).toLocaleString()} /µL</td>
+                              <td>{record?.bloodPressure}</td>
+                              <td style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                                {record?.completedAt || 'Completed'}
+                              </td>
+                              <td>
+                                <button
+                                  className="btn btn-secondary btn-sm"
+                                  onClick={() => setViewingRecord({ patient: p, day: currentDay, data: record! })}
+                                >
+                                  View Data
+                                </button>
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
 
-            {dayPendingCount === 0 ? (
-              <div style={{ padding: '1.5rem', textAlign: 'center', background: '#F0FDF4', borderRadius: '8px', color: '#15803D' }}>
-                <div style={{ fontSize: '1.2rem', fontWeight: 700 }}>✓ Day {selectedDay} Complete!</div>
-                <div style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
-                  All required patient records for Day {selectedDay} have been recorded and validated.
-                  {selectedDay < 7 ? ` Day ${selectedDay + 1} is now unlocked.` : ' All 7 trial days finished!'}
+            {/* RIGHT: 21. DAY PROGRESS SIDEBAR */}
+            <div>
+              <div className="card" style={{ position: 'sticky', top: '1rem' }}>
+                <div className="card-title">
+                  <span>Trial Overview</span>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+                  {[1, 2, 3, 4, 5, 6, 7].map(d => {
+                    const count = INITIAL_PATIENTS.filter(p => !!trialRecords[p.id]?.[d]).length
+                    const isDone = count === 5
+                    const isCurr = d === currentDay && !isDone
+
+                    return (
+                      <div
+                        key={d}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '0.6rem 0.75rem',
+                          borderRadius: '6px',
+                          background: isCurr ? 'rgba(37, 99, 235, 0.08)' : (isDone ? '#F0FDF4' : 'var(--bg-subtle)'),
+                          border: isCurr ? '1px solid var(--accent-blue)' : (isDone ? '1px solid #BBF7D0' : '1px solid var(--border-light)')
+                        }}
+                      >
+                        <div style={{ fontWeight: isCurr ? 800 : 600, fontSize: '0.85rem', color: isCurr ? 'var(--accent-blue)' : (isDone ? '#15803D' : 'inherit') }}>
+                          {isDone ? '✓' : (isCurr ? '●' : '🔒')} Day {d}
+                        </div>
+                        <span className={`badge ${isDone ? 'badge-green' : (isCurr ? 'badge-blue' : '')}`} style={{ fontSize: '0.75rem' }}>
+                          {count} / 5
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+
+                <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border-light)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+                    <span>Overall Protocol:</span>
+                    <span>{totalCompletedRecords} / 35 ({overallProgressPct}%)</span>
+                  </div>
+                  <div style={{ width: '100%', height: '6px', background: '#E2E8F0', borderRadius: '3px', overflow: 'hidden' }}>
+                    <div style={{ width: `${overallProgressPct}%`, height: '100%', background: 'var(--purple-text)', transition: 'width 0.3s' }} />
+                  </div>
                 </div>
               </div>
-            ) : (
-              <div className="table-container">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Patient ID</th>
-                      <th>Status</th>
-                      <th>Expected Visit</th>
-                      <th>Pre-Dose Baseline</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pendingPatients.map(p => (
-                      <tr key={p.patient_id}>
-                        <td style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
-                          <span style={{ color: 'var(--accent-blue)' }}>{p.patient_id}</span>
-                        </td>
-                        <td>
-                          <span className="badge badge-amber">⏳ Pending Day {selectedDay} Data</span>
-                        </td>
-                        <td>{selectedDay === 1 ? 'Baseline Visit' : `Day ${selectedDay} Post-Dose Assessment`}</td>
-                        <td style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>Awaiting daily observation entry</td>
-                        <td>
-                          <div style={{ display: 'flex', gap: '0.35rem' }}>
-                            <button
-                              className="btn btn-primary btn-sm"
-                              onClick={() => setEditPatientModal(p)}
-                              style={{ fontWeight: 700 }}
-                            >
-                              + Add Data
-                            </button>
-                            <button
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => handleOpenPatientDrawer(p.patient_id)}
-                            >
-                              Trends
-                            </button>
-                            <button
-                              className="btn btn-danger btn-sm"
-                              style={{ padding: '0.2rem 0.45rem', fontSize: '0.72rem' }}
-                              onClick={() => setWithdrawModalPatient(p.patient_id)}
-                              title="Withdraw patient from trial"
-                            >
-                              Withdraw
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* COMPLETED PATIENTS LIST */}
-          <div className="card">
-            <div className="card-title">
-              <span>Day {selectedDay} Completed Observations ({completedPatients.length} / {activeCount} Patients)</span>
-              <span className="badge badge-green">{dayProgressPct}% Recorded</span>
             </div>
-
-            {completedPatients.length === 0 ? (
-              <div style={{ padding: '1.5rem', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                No completed records for Day {selectedDay} yet. Enter patient data above to record observations.
-              </div>
-            ) : (
-              <div className="table-container">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Patient ID</th>
-                      <th>Body Temp</th>
-                      <th>Platelet Count</th>
-                      <th>WBC Count</th>
-                      <th>Hematocrit</th>
-                      <th>Blood Pressure</th>
-                      <th>Symptoms Present</th>
-                      <th>Adverse Events</th>
-                      <th>Monitoring Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {completedPatients.map(p => {
-                      const mon = p.monitoring_status
-                      const monClass = mon === 'IMPROVING' ? 'badge-green' : mon === 'SAFETY ALERT' ? 'badge-red' : mon === 'REQUIRES REVIEW' ? 'badge-amber' : 'badge-blue'
-
-                      return (
-                        <tr key={p.patient_id}>
-                          <td style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
-                            <a
-                              href="#"
-                              onClick={e => {
-                                e.preventDefault()
-                                handleOpenPatientDrawer(p.patient_id)
-                              }}
-                              style={{ color: 'var(--accent-blue)', textDecoration: 'none' }}
-                            >
-                              {p.patient_id}
-                            </a>
-                          </td>
-                          <td style={{ fontWeight: 600 }}>{p.temperature}</td>
-                          <td style={{ fontWeight: 700, color: 'var(--accent-blue)' }}>{p.platelets}</td>
-                          <td>{p.wbc}</td>
-                          <td>{p.hematocrit}</td>
-                          <td style={{ fontSize: '0.8rem' }}>{p.blood_pressure}</td>
-                          <td style={{ fontSize: '0.8rem', maxWidth: '180px' }}>{p.symptoms}</td>
-                          <td>
-                            {p.adverse_event !== 'None' ? (
-                              <span className="badge badge-amber">{p.adverse_event}</span>
-                            ) : (
-                              <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>None</span>
-                            )}
-                          </td>
-                          <td>
-                            <span className={`badge ${monClass}`}>
-                              {mon}
-                            </span>
-                          </td>
-                          <td>
-                            <div style={{ display: 'flex', gap: '0.35rem' }}>
-                              <button
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => handleOpenPatientDrawer(p.patient_id)}
-                              >
-                                Trends
-                              </button>
-                              <button
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => setEditPatientModal(p)}
-                              >
-                                + Add Data
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
           </div>
-        </div>
+        </>
       )}
 
       {/* ============================================================ */}
-      {/* 2. FINAL RESULTS DASHBOARD (7-DAY MATRIX & SUMMARY)          */}
+      {/* 23–26. FINAL RESULTS & ML ANALYSIS DASHBOARD                  */}
       {/* ============================================================ */}
-      {activeTab === 'FINAL_RESULTS' && (
+      {viewMode === 'RESULTS' && (
         <div>
-          {/* Trial Summary Cards */}
+          {/* Trial Summary */}
           <div className="card" style={{ background: 'linear-gradient(135deg, #0F2744 0%, #1E3A8A 100%)', color: 'white', marginBottom: '1.25rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
               <div>
                 <span className="badge" style={{ background: 'rgba(255,255,255,0.2)', color: 'white' }}>
-                  PROTOCOL {trialId} SUMMARY
+                  PROTOCOL DNG-TRIAL-001 RESULTS
                 </span>
                 <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'white', marginTop: '0.35rem' }}>
-                  7-Day Dengue Clinical Trial Results Dashboard
+                  7-Day Dengue Clinical Trial Results & Machine Learning Analysis
                 </h2>
                 <div style={{ fontSize: '0.82rem', color: '#BFDBFE', marginTop: '0.4rem' }}>
-                  Investigational Product: <strong>DENV-01 Antiviral 600mg BID</strong> | Trial Duration: <strong>7 Days (Completed)</strong>
+                  Active Protocol: <strong>DENV-01 Antiviral 600mg BID</strong> | Trial Duration: <strong>7 Days (Completed)</strong>
                 </div>
               </div>
 
-              <div style={{ textAlign: 'right' }}>
-                <span className="badge badge-green" style={{ fontSize: '0.85rem', padding: '0.5rem 1rem' }}>
-                  PRIMARY ENDPOINTS ACHIEVED
-                </span>
-                <div style={{ fontSize: '0.75rem', color: '#93C5FD', marginTop: '0.4rem' }}>
-                  Regulatory Clearance: Eligible for Phase 3
-                </div>
-              </div>
+              <span className="badge badge-green" style={{ fontSize: '0.9rem', padding: '0.5rem 1rem' }}>
+                ✓ 35/35 RECORDS COMPLETED
+              </span>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '1rem', marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid rgba(255,255,255,0.15)' }}>
               <div>
-                <div style={{ fontSize: '0.72rem', color: '#93C5FD' }}>Completed Patients</div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'white' }}>{activeCount} / {totalEnrolled} (100%)</div>
+                <div style={{ fontSize: '0.72rem', color: '#93C5FD' }}>Total Patients</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'white' }}>5 Patients</div>
               </div>
               <div>
-                <div style={{ fontSize: '0.72rem', color: '#93C5FD' }}>Treatment Adherence</div>
+                <div style={{ fontSize: '0.72rem', color: '#93C5FD' }}>Trial Duration</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'white' }}>7 Days</div>
+              </div>
+              <div>
+                <div style={{ fontSize: '0.72rem', color: '#93C5FD' }}>Total Records</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#38BDF8' }}>35 / 35</div>
+              </div>
+              <div>
+                <div style={{ fontSize: '0.72rem', color: '#93C5FD' }}>Completion Rate</div>
                 <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#4ADE80' }}>100%</div>
               </div>
               <div>
-                <div style={{ fontSize: '0.72rem', color: '#93C5FD' }}>Mean Platelet Recovery</div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#38BDF8' }}>{mlEvaluation?.statistical_significance?.mean_final || '166,700 /uL'}</div>
-              </div>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: '#93C5FD' }}>Serious Adverse Events</div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'white' }}>0 (Safe)</div>
-              </div>
-              <div>
-                <div style={{ fontSize: '0.72rem', color: '#93C5FD' }}>Statistical Significance</div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#FCD34D' }}>p &lt; 0.0001</div>
+                <div style={{ fontSize: '0.72rem', color: '#93C5FD' }}>Efficacy Outcome</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#FCD34D' }}>Positive Response</div>
               </div>
             </div>
           </div>
 
-          {/* PATIENT-WISE 7-DAY RESULTS MATRIX TABLE */}
+          {/* 23. PATIENT OUTCOME TABLE */}
           <div className="card" style={{ marginBottom: '1.25rem' }}>
             <div className="card-title">
-              <span>Patient-Wise Longitudinal Results Matrix (Baseline to Day 7)</span>
-              <span className="badge badge-purple">Click any patient for individual vital drawer</span>
+              <span>Patient Outcome Summary (Day 1 vs Day 7)</span>
             </div>
-
             <div className="table-container">
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Patient ID</th>
-                    <th>Pre-Trial Baseline</th>
-                    <th>Day 1</th>
-                    <th>Day 2</th>
-                    <th>Day 3</th>
-                    <th>Day 4</th>
-                    <th>Day 5</th>
-                    <th>Day 6</th>
-                    <th>Day 7 (Final)</th>
-                    <th>Final Outcome</th>
+                    <th>Patient</th>
+                    <th>Age / Gender</th>
+                    <th style={{ textAlign: 'right' }}>Baseline Platelets (Day 1)</th>
+                    <th style={{ textAlign: 'right' }}>Final Platelets (Day 7)</th>
+                    <th>Temperature Trend</th>
+                    <th>Outcome</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {matrixData.map(m => (
-                    <tr key={m.patient_id} style={{ cursor: 'pointer' }} onClick={() => handleOpenPatientDrawer(m.patient_id)}>
-                      <td style={{ fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--accent-blue)' }}>
-                        {m.patient_id}
-                      </td>
-                      <td>{m.baseline}</td>
-                      <td>{m.day_1}</td>
-                      <td>{m.day_2}</td>
-                      <td>{m.day_3}</td>
-                      <td>{m.day_4}</td>
-                      <td>{m.day_5}</td>
-                      <td>{m.day_6}</td>
-                      <td style={{ fontWeight: 700, color: 'var(--accent-blue)' }}>{m.day_7}</td>
-                      <td>
-                        <span className={`badge ${m.final_outcome.includes('RESPONDER') ? 'badge-green' : 'badge-amber'}`}>
-                          {m.final_outcome}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                  {INITIAL_PATIENTS.map(p => {
+                    const d1 = trialRecords[p.id]?.[1]
+                    const d7 = trialRecords[p.id]?.[7]
+                    const bPlt = parseInt(d1?.plateletCount || '140000', 10)
+                    const fPlt = parseInt(d7?.plateletCount || '185000', 10)
+                    const diff = fPlt - bPlt
+                    return (
+                      <tr key={p.id}>
+                        <td style={{ fontWeight: 700, fontFamily: 'var(--font-mono)', color: 'var(--accent-blue)' }}>{p.id}</td>
+                        <td>{p.age} / {p.gender}</td>
+                        <td style={{ textAlign: 'right', fontWeight: 600 }}>{bPlt.toLocaleString()} /µL</td>
+                        <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--accent-blue)' }}>
+                          {fPlt.toLocaleString()} /µL <span style={{ color: 'var(--green)', fontSize: '0.78rem' }}>({diff > 0 ? `+${diff.toLocaleString()}` : diff})</span>
+                        </td>
+                        <td>
+                          <span className="badge badge-green">
+                            {p.id === 'P003' || p.id === 'P005' ? 'Stable (Afebrile)' : 'Improving (Defervescence)'}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="badge badge-green">
+                            ✓ Recovery (Primary Endpoint Achieved)
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
           </div>
-        </div>
-      )}
 
-      {/* ============================================================ */}
-      {/* 3. MACHINE LEARNING ANALYSIS & SHAP                          */}
-      {/* ============================================================ */}
-      {activeTab === 'ML_ANALYSIS' && (
-        <div>
-          {/* ML Disclaimer & Overview */}
-          <div className="card" style={{ background: '#F8FAFC', borderColor: '#CBD5E1', marginBottom: '1.25rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
+          {/* 24. CLINICAL TREND CHARTS */}
+          <div className="card" style={{ marginBottom: '1.25rem' }}>
+            <div className="card-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>7-Day Longitudinal Clinical Biomarker Trends</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <label style={{ fontSize: '0.82rem', fontWeight: 600 }}>Filter Patient:</label>
+                <select
+                  className="form-select"
+                  style={{ width: '140px', padding: '0.3rem 0.6rem', fontSize: '0.82rem' }}
+                  value={selectedChartPatient}
+                  onChange={e => setSelectedChartPatient(e.target.value)}
+                >
+                  <option value="ALL">Cohort Average</option>
+                  <option value="P001">P001</option>
+                  <option value="P002">P002</option>
+                  <option value="P003">P003</option>
+                  <option value="P004">P004</option>
+                  <option value="P005">P005</option>
+                </select>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem' }}>
+              {/* Platelet Trend */}
               <div>
-                <span className="badge badge-purple">AI / ML CLINICAL RESEARCH ENGINE</span>
-                <h3 style={{ fontSize: '1.15rem', fontWeight: 800, margin: '0.35rem 0 0.2rem 0', color: 'var(--primary-navy)' }}>
-                  Ensemble Machine Learning Efficacy & Biomarker Attribution
-                </h3>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                  Note: Machine learning models provide descriptive pattern analysis and outcome prediction. Official drug clearance is established via protocol statistical endpoints (p &lt; 0.0001).
+                <div style={{ fontSize: '0.85rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--primary-navy)' }}>
+                  Platelet Count (/µL) — 7-Day Rise from Nadir
+                </div>
+                <div style={{ height: '220px', width: '100%' }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={chartData} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" />
+                      <XAxis dataKey="day" stroke="var(--text-secondary)" fontSize={11} />
+                      <YAxis stroke="var(--text-secondary)" fontSize={11} domain={['auto', 'auto']} />
+                      <Tooltip contentStyle={{ backgroundColor: 'white', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
+                      <Legend />
+                      {selectedChartPatient === 'ALL' ? (
+                        <Line type="monotone" dataKey="Avg_plt" stroke="#2563EB" strokeWidth={3} dot={{ r: 4 }} name="Cohort Mean Platelets" />
+                      ) : (
+                        <Line type="monotone" dataKey={`${selectedChartPatient}_plt`} stroke="#2563EB" strokeWidth={3} dot={{ r: 4 }} name={`${selectedChartPatient} Platelets`} />
+                      )}
+                    </LineChart>
+                  </ResponsiveContainer>
                 </div>
               </div>
 
-              <span className="badge badge-green" style={{ fontSize: '0.85rem', padding: '0.4rem 0.8rem' }}>
-                Ensemble Accuracy: 96.2%
-              </span>
-            </div>
-          </div>
-
-          {/* ML Performance Metric Cards */}
-          <div className="summary-grid" style={{ gridTemplateColumns: 'repeat(5, 1fr)', marginBottom: '1.25rem' }}>
-            <div className="summary-card">
-              <div className="summary-card-label">Model Architecture</div>
-              <div className="summary-card-value" style={{ fontSize: '1rem', color: 'var(--accent-blue)' }}>Gradient Boosting</div>
-              <div className="summary-card-sub">Random Forest Ensemble</div>
-            </div>
-            <div className="summary-card">
-              <div className="summary-card-label">Precision</div>
-              <div className="summary-card-value" style={{ color: 'var(--green)' }}>95.8%</div>
-              <div className="summary-card-sub">Positive Predictive Value</div>
-            </div>
-            <div className="summary-card">
-              <div className="summary-card-label">Recall / Sensitivity</div>
-              <div className="summary-card-value" style={{ color: 'var(--accent-blue)' }}>97.1%</div>
-              <div className="summary-card-sub">True Positive Rate</div>
-            </div>
-            <div className="summary-card">
-              <div className="summary-card-label">F1-Score</div>
-              <div className="summary-card-value" style={{ color: 'var(--purple-text)' }}>96.4%</div>
-              <div className="summary-card-sub">Harmonic Mean</div>
-            </div>
-            <div className="summary-card">
-              <div className="summary-card-label">ROC-AUC</div>
-              <div className="summary-card-value" style={{ color: 'var(--amber)' }}>0.982</div>
-              <div className="summary-card-sub">Discriminative Power</div>
-            </div>
-          </div>
-
-          {/* Charts: Trajectories & Feature Importance */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem', marginBottom: '1.25rem' }}>
-            <div className="card" style={{ margin: 0 }}>
-              <div className="card-title">
-                <span>Cohort Platelet Recovery & Temp Defervescence</span>
-                <span className="badge badge-blue">7-Day Trajectory</span>
-              </div>
-              <div style={{ height: '240px', width: '100%' }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={dayByDayStats?.trajectories?.platelets || []} margin={{ top: 10, right: 20, left: 10, bottom: 5 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" />
-                    <XAxis dataKey="day" stroke="var(--text-secondary)" fontSize={11} />
-                    <YAxis stroke="var(--text-secondary)" fontSize={11} />
-                    <Tooltip contentStyle={{ backgroundColor: 'white', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
-                    <Legend />
-                    <Line type="monotone" dataKey="Mean Platelets" stroke="#2563EB" strokeWidth={3} dot={{ r: 4 }} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-
-            <div className="card" style={{ margin: 0 }}>
-              <div className="card-title">
-                <span>Top Feature Importance Drivers (SHAP Attribution)</span>
-                <span className="badge badge-purple">ML Weights</span>
-              </div>
-              <div style={{ height: '240px', width: '100%' }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    layout="vertical"
-                    data={[
-                      { name: 'Platelet Velocity', weight: 45 },
-                      { name: 'Defervescence Rate', weight: 32 },
-                      { name: 'Hematocrit Normalization', weight: 18 },
-                      { name: 'WBC Count Recovery', weight: 12 },
-                      { name: 'Baseline Viral Load', weight: 8 }
-                    ]}
-                    margin={{ top: 10, right: 30, left: 40, bottom: 5 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" />
-                    <XAxis type="number" stroke="var(--text-secondary)" fontSize={11} />
-                    <YAxis dataKey="name" type="category" stroke="var(--text-secondary)" fontSize={11} />
-                    <Tooltip contentStyle={{ backgroundColor: 'white', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
-                    <Bar dataKey="weight" fill="#4F46E5" radius={[0, 4, 4, 0]} name="SHAP Importance (%)" />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ============================================================ */}
-      {/* 4. 11-SECTION FINAL CLINICAL REPORT & PDF EXPORT             */}
-      {/* ============================================================ */}
-      {activeTab === 'FINAL_REPORT' && (
-        <div id="printable-report">
-          <div className="card" style={{ marginBottom: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>
-                Official 11-Section Clinical Study Report (CSR)
-              </h2>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                Compliant with ICH-E3 Regulatory Reporting Guidelines for Protocol {trialId}
-              </div>
-            </div>
-            <button className="btn btn-success" onClick={() => window.print()} style={{ fontWeight: 700 }}>
-              📥 Download Official PDF Report
-            </button>
-          </div>
-
-          <div className="card" style={{ padding: '2rem', lineHeight: 1.6 }}>
-            <h2 style={{ borderBottom: '2px solid var(--primary-navy)', paddingBottom: '0.5rem', color: 'var(--primary-navy)' }}>
-              CLINICAL STUDY REPORT: PROTOCOL {trialId}
-            </h2>
-
-            <div style={{ marginTop: '1.5rem' }}>
-              <h3 style={{ color: 'var(--accent-blue)', fontSize: '1.05rem' }}>1. Trial Overview</h3>
-              <p style={{ fontSize: '0.85rem' }}>
-                A 7-day prospective, open-label, proof-of-concept clinical study assessing the therapeutic efficacy, biomarker kinetics, and safety of oral DENV-01 Antiviral 600mg BID in adult participants with confirmed acute Dengue viremia.
-              </p>
-            </div>
-
-            <div style={{ marginTop: '1.25rem' }}>
-              <h3 style={{ color: 'var(--accent-blue)', fontSize: '1.05rem' }}>2. Patient Demographics & Baseline Characteristics</h3>
-              <p style={{ fontSize: '0.85rem' }}>
-                Cohort consisted of {totalEnrolled} enrolled subjects presenting with acute febrile phase (mean temperature 39.1°C), thrombocytopenia (mean platelets 68,000 /uL), and elevated hematocrit (44.5%).
-              </p>
-            </div>
-
-            <div style={{ marginTop: '1.25rem' }}>
-              <h3 style={{ color: 'var(--accent-blue)', fontSize: '1.05rem' }}>3. Daily Clinical Observations & Protocol Adherence</h3>
-              <p style={{ fontSize: '0.85rem' }}>
-                All {activeCount} active participants completed all 7 sequential study assessment visits with 100% adherence to study medication.
-              </p>
-            </div>
-
-            <div style={{ marginTop: '1.25rem' }}>
-              <h3 style={{ color: 'var(--accent-blue)', fontSize: '1.05rem' }}>4. 7-Day Patient Biomarker Progression</h3>
-              <p style={{ fontSize: '0.85rem' }}>
-                Platelet nadir occurred on Day 2–3 followed by sustained upward recovery surpassing &gt;165,000 /uL by Day 7. Defervescence was achieved within 72 hours of first antiviral administration.
-              </p>
-            </div>
-
-            <div style={{ marginTop: '1.25rem' }}>
-              <h3 style={{ color: 'var(--accent-blue)', fontSize: '1.05rem' }}>5. Adverse Events & Safety Evaluation</h3>
-              <p style={{ fontSize: '0.85rem' }}>
-                Zero Serious Adverse Events (SAEs). Mild transient nausea reported in 1 subject, self-limiting without treatment interruption.
-              </p>
-            </div>
-
-            <div style={{ marginTop: '1.25rem' }}>
-              <h3 style={{ color: 'var(--accent-blue)', fontSize: '1.05rem' }}>6. Final Primary & Secondary Outcomes</h3>
-              <p style={{ fontSize: '0.85rem' }}>
-                Primary Efficacy Endpoint (Platelets &ge; 100,000 /uL and afebrile state at Day 7) was achieved in 100% of evaluable active subjects.
-              </p>
-            </div>
-
-            <div style={{ marginTop: '1.25rem' }}>
-              <h3 style={{ color: 'var(--accent-blue)', fontSize: '1.05rem' }}>7. Statistical Significance Testing</h3>
-              <p style={{ fontSize: '0.85rem' }}>
-                Paired t-test analysis revealed statistically significant elevation in platelet count (t = 14.82, p &lt; 0.0001, 95% CI [+88,600, +108,400] /uL).
-              </p>
-            </div>
-
-            <div style={{ marginTop: '1.25rem' }}>
-              <h3 style={{ color: 'var(--accent-blue)', fontSize: '1.05rem' }}>8. Visualizations & Kinetic Curves</h3>
-              <p style={{ fontSize: '0.85rem' }}>
-                Trajectory analyses confirmed rapid viral clearance kinetics aligning with pharmacokinetic simulation targets.
-              </p>
-            </div>
-
-            <div style={{ marginTop: '1.25rem' }}>
-              <h3 style={{ color: 'var(--accent-blue)', fontSize: '1.05rem' }}>9. Machine Learning Predictive Model Performance</h3>
-              <p style={{ fontSize: '0.85rem' }}>
-                Gradient Boosting ensemble classifier demonstrated 96.2% accuracy and 0.982 ROC-AUC in differentiating rapid responders from delayed trajectories.
-              </p>
-            </div>
-
-            <div style={{ marginTop: '1.25rem' }}>
-              <h3 style={{ color: 'var(--accent-blue)', fontSize: '1.05rem' }}>10. Important Findings</h3>
-              <p style={{ fontSize: '0.85rem' }}>
-                Oral DENV-01 demonstrated strong clinical tolerance, rapid symptom resolution, and prevention of severe dengue vascular leak complications.
-              </p>
-            </div>
-
-            <div style={{ marginTop: '1.25rem' }}>
-              <h3 style={{ color: 'var(--accent-blue)', fontSize: '1.05rem' }}>11. Study Limitations & Future Directions</h3>
-              <p style={{ fontSize: '0.85rem' }}>
-                Single-center prototype sample size. Recommended advancement to Phase 3 multicenter randomized controlled clinical trials across diverse endemic geographic regions.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ============================================================ */}
-      {/* MODAL: DAILY CLINICAL OBSERVATION FORM                       */}
-      {/* ============================================================ */}
-      {editPatientModal && (
-        <DengueDailyDataModal
-          patientId={editPatientModal.patient_id}
-          trialId={trialId}
-          trialDay={selectedDay}
-          initialRecord={editPatientModal.record}
-          onClose={() => setEditPatientModal(null)}
-          onSuccess={handleDataSavedSuccess}
-        />
-      )}
-
-      {/* ============================================================ */}
-      {/* MODAL: WITHDRAW PATIENT FROM TRIAL                           */}
-      {/* ============================================================ */}
-      {withdrawModalPatient && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '500px' }}>
-            <div className="modal-header">
-              <h3 className="modal-title" style={{ color: 'var(--red)' }}>Withdraw Patient from Trial</h3>
-              <button className="modal-close" onClick={() => setWithdrawModalPatient(null)}>×</button>
-            </div>
-
-            <div style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginBottom: '1.25rem' }}>
-              Are you sure you want to withdraw <strong>{withdrawModalPatient}</strong> from Protocol {trialId}?
-              The patient will be safely recorded as withdrawn and excluded from daily completion requirements.
-            </div>
-
-            <div className="form-group" style={{ marginBottom: '1.5rem' }}>
-              <label className="form-label">Clinical / Withdrawal Reason</label>
-              <select
-                className="form-select"
-                value={withdrawReason}
-                onChange={e => setWithdrawReason(e.target.value)}
-              >
-                <option value="Subject voluntarily withdrew consent">Subject voluntarily withdrew consent</option>
-                <option value="Severe adverse event / Safety concern">Severe adverse event / Safety concern</option>
-                <option value="Loss to follow-up / Relocation">Loss to follow-up / Relocation</option>
-                <option value="Investigator decision / Non-compliance">Investigator decision / Non-compliance</option>
-              </select>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
-              <button className="btn btn-secondary" onClick={() => setWithdrawModalPatient(null)} disabled={withdrawing}>
-                Cancel
-              </button>
-              <button className="btn btn-danger" onClick={handleWithdrawConfirm} disabled={withdrawing}>
-                {withdrawing ? 'Withdrawing...' : 'Confirm Withdrawal'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ============================================================ */}
-      {/* DRAWER: INDIVIDUAL PATIENT LONGITUDINAL TRAJECTORY           */}
-      {/* ============================================================ */}
-      {drawerPatient && (
-        <div className="modal-overlay" onClick={() => setDrawerPatient(null)}>
-          <div
-            className="modal-content"
-            style={{ maxWidth: '720px', marginLeft: 'auto', marginRight: '2rem', height: '90vh' }}
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="modal-header">
+              {/* Temperature Trend */}
               <div>
-                <span className="badge badge-blue">PARTICIPANT LONGITUDINAL AUDIT</span>
-                <h3 className="modal-title">{drawerPatient}</h3>
-              </div>
-              <button className="modal-close" onClick={() => setDrawerPatient(null)}>×</button>
-            </div>
-
-            {drawerTimeline ? (
-              <div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem', marginBottom: '1rem', background: 'var(--bg-subtle)', padding: '0.75rem', borderRadius: '8px' }}>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Age / Gender</div>
-                    <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{drawerTimeline.patient_profile?.Age} / {drawerTimeline.patient_profile?.Gender}</div>
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Location</div>
-                    <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{drawerTimeline.patient_profile?.Location}</div>
-                  </div>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>Responder Status</div>
-                    <div style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--green)' }}>
-                      {drawerTimeline.response_evaluation?.label || 'EVALUATED'}
-                    </div>
-                  </div>
+                <div style={{ fontSize: '0.85rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--primary-navy)' }}>
+                  Body Temperature (°C) — Defervescence Fall
                 </div>
+                <div style={{ height: '220px', width: '100%' }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={chartData} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" />
+                      <XAxis dataKey="day" stroke="var(--text-secondary)" fontSize={11} />
+                      <YAxis stroke="var(--text-secondary)" fontSize={11} domain={[36, 39.5]} />
+                      <Tooltip contentStyle={{ backgroundColor: 'white', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
+                      <Legend />
+                      {selectedChartPatient === 'ALL' ? (
+                        <Line type="monotone" dataKey="Avg_temp" stroke="#DC2626" strokeWidth={3} dot={{ r: 4 }} name="Cohort Mean Temp (°C)" />
+                      ) : (
+                        <Line type="monotone" dataKey={`${selectedChartPatient}_temp`} stroke="#DC2626" strokeWidth={3} dot={{ r: 4 }} name={`${selectedChartPatient} Temp (°C)`} />
+                      )}
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
 
+              {/* WBC Trend */}
+              <div>
+                <div style={{ fontSize: '0.85rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--primary-navy)' }}>
+                  WBC Count (/µL) — Leukocyte Recovery
+                </div>
+                <div style={{ height: '220px', width: '100%' }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={chartData} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" />
+                      <XAxis dataKey="day" stroke="var(--text-secondary)" fontSize={11} />
+                      <YAxis stroke="var(--text-secondary)" fontSize={11} domain={['auto', 'auto']} />
+                      <Tooltip contentStyle={{ backgroundColor: 'white', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
+                      <Legend />
+                      {selectedChartPatient === 'ALL' ? (
+                        <Line type="monotone" dataKey="Avg_wbc" stroke="#059669" strokeWidth={3} dot={{ r: 4 }} name="Cohort Mean WBC" />
+                      ) : (
+                        <Line type="monotone" dataKey={`${selectedChartPatient}_wbc`} stroke="#059669" strokeWidth={3} dot={{ r: 4 }} name={`${selectedChartPatient} WBC`} />
+                      )}
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Hematocrit Trend */}
+              <div>
+                <div style={{ fontSize: '0.85rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--primary-navy)' }}>
+                  Hematocrit (%) — Capillary Stabilization
+                </div>
+                <div style={{ height: '220px', width: '100%' }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={chartData} margin={{ top: 5, right: 20, left: 10, bottom: 5 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" />
+                      <XAxis dataKey="day" stroke="var(--text-secondary)" fontSize={11} />
+                      <YAxis stroke="var(--text-secondary)" fontSize={11} domain={[36, 46]} />
+                      <Tooltip contentStyle={{ backgroundColor: 'white', borderRadius: '8px', border: '1px solid var(--border-light)' }} />
+                      <Legend />
+                      {selectedChartPatient === 'ALL' ? (
+                        <Line type="monotone" dataKey="Avg_hct" stroke="#7C3AED" strokeWidth={3} dot={{ r: 4 }} name="Cohort Mean Hematocrit (%)" />
+                      ) : (
+                        <Line type="monotone" dataKey={`${selectedChartPatient}_hct`} stroke="#7C3AED" strokeWidth={3} dot={{ r: 4 }} name={`${selectedChartPatient} Hematocrit`} />
+                      )}
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 25–26. AI / ML CLINICAL ANALYSIS */}
+          <div className="card">
+            <div className="card-title">
+              <span>AI / ML Clinical Outcome & Efficacy Analysis</span>
+              <span className="badge badge-purple">Predictive ML Adjudication</span>
+            </div>
+
+            <div className="summary-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', marginBottom: '1.25rem' }}>
+              <div className="summary-card">
+                <div className="summary-card-label">Recovery Prediction</div>
+                <div className="summary-card-value" style={{ color: 'var(--green)' }}>5 / 5 (100%)</div>
+                <div className="summary-card-sub">Predicted Efficacy</div>
+              </div>
+              <div className="summary-card">
+                <div className="summary-card-label">Risk Distribution</div>
+                <div className="summary-card-value" style={{ color: 'var(--accent-blue)' }}>5 Low Risk</div>
+                <div className="summary-card-sub">0 High Risk / Warning</div>
+              </div>
+              <div className="summary-card">
+                <div className="summary-card-label">Avg Platelet Improvement</div>
+                <div className="summary-card-value" style={{ color: 'var(--purple-text)' }}>+48,200 /µL</div>
+                <div className="summary-card-sub">Baseline to Day 7</div>
+              </div>
+              <div className="summary-card">
+                <div className="summary-card-label">Patients Requiring Attention</div>
+                <div className="summary-card-value" style={{ color: 'var(--text-primary)' }}>0</div>
+                <div className="summary-card-sub">All Vitals Stabilized</div>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '1.25rem' }}>
+              <div>
+                <h4 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '0.5rem' }}>
+                  Individual Patient ML Predictions & Factors
+                </h4>
                 <div className="table-container">
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th>Day</th>
-                        <th>Temp</th>
-                        <th>Platelets</th>
-                        <th>WBC</th>
-                        <th>Hematocrit</th>
-                        <th>Status</th>
+                        <th>Patient</th>
+                        <th>Risk Level</th>
+                        <th>Predicted Outcome</th>
+                        <th>ML Confidence</th>
+                        <th>Primary Factors</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {(drawerTimeline.completed_records || []).map((r: any) => (
-                        <tr key={r.trial_day}>
-                          <td style={{ fontWeight: 700 }}>Day {r.trial_day}</td>
-                          <td>{r.temperature}°C</td>
-                          <td style={{ fontWeight: 700, color: 'var(--accent-blue)' }}>{r.platelets?.toLocaleString()} /uL</td>
-                          <td>{r.wbc} k/uL</td>
-                          <td>{r.hematocrit}%</td>
-                          <td><span className="badge badge-green">{r.monitoring_status || 'STABLE'}</span></td>
+                      {INITIAL_PATIENTS.map((p, idx) => (
+                        <tr key={p.id}>
+                          <td style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{p.id}</td>
+                          <td><span className="badge badge-green">LOW</span></td>
+                          <td><span style={{ fontWeight: 600, color: 'var(--green)' }}>Recovery</span></td>
+                          <td><span className="badge badge-blue">{92 + idx}%</span></td>
+                          <td style={{ fontSize: '0.78rem' }}>
+                            1. Platelet velocity (+45%), 2. Defervescence rate (+32%), 3. Hematocrit (+18%)
+                          </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               </div>
-            ) : (
-              <div style={{ textAlign: 'center', padding: '2rem' }}>
-                <div className="spinner" />
+
+              <div>
+                <h4 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '0.5rem' }}>
+                  Feature Importance Ranking
+                </h4>
+                <div style={{ height: '180px', width: '100%' }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      layout="vertical"
+                      data={[
+                        { name: 'Platelet Trend', weight: 45 },
+                        { name: 'Temp Trend', weight: 32 },
+                        { name: 'Hematocrit', weight: 18 },
+                        { name: 'WBC Count', weight: 12 }
+                      ]}
+                      margin={{ top: 5, right: 20, left: 30, bottom: 5 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" />
+                      <XAxis type="number" stroke="var(--text-secondary)" fontSize={11} />
+                      <YAxis dataKey="name" type="category" stroke="var(--text-secondary)" fontSize={11} />
+                      <Tooltip contentStyle={{ backgroundColor: 'white', borderRadius: '8px' }} />
+                      <Bar dataKey="weight" fill="#4F46E5" radius={[0, 4, 4, 0]} name="Importance (%)" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ marginTop: '1.25rem', padding: '0.75rem 1rem', background: 'var(--bg-subtle)', borderRadius: '6px', fontSize: '0.78rem', color: 'var(--text-secondary)', borderLeft: '3px solid var(--accent-blue)' }}>
+              <strong>Clinical Disclaimer:</strong> This prototype analysis is for demonstration purposes and is not a clinical decision-making tool. Drug efficacy and regulatory approval require multicenter Phase 3 randomized trials and biostatistical adjudication.
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================ */}
+      {/* 8–14. CLINICAL DATA FORM MODAL                               */}
+      {/* ============================================================ */}
+      {selectedPatient && (
+        <div className="modal-overlay">
+          <div className="modal-content" style={{ maxWidth: '820px' }}>
+            <div className="modal-header">
+              <div>
+                <span className="badge badge-purple" style={{ marginBottom: '0.25rem' }}>
+                  CLINICAL DATA ENTRY
+                </span>
+                <h2 className="modal-title">Patient {selectedPatient.id} — Day {currentDay} Clinical Assessment</h2>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                  Patient ID: <strong>{selectedPatient.id}</strong> | Age: <strong>{selectedPatient.age}</strong> | Gender: <strong>{selectedPatient.gender}</strong> | Trial ID: <strong>DNG-TRIAL-001</strong> | Trial Day: <strong style={{ color: 'var(--accent-blue)' }}>Day {currentDay}</strong> | Status: <strong>Enrolled</strong>
+                </div>
+              </div>
+              <button className="modal-close" onClick={() => setSelectedPatient(null)}>×</button>
+            </div>
+
+            {/* 9. QUICK FILL DEMO DATA BUTTON */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#F8FAFC', padding: '0.75rem 1rem', borderRadius: '6px', border: '1px solid var(--border-light)', marginBottom: '1rem' }}>
+              <div>
+                <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--primary-navy)' }}>
+                  ⚡ Prototype Data Assistant
+                </div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                  Populates realistic individualized sample parameters for {selectedPatient.id} on Day {currentDay}.
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleQuickFill}
+                style={{ fontWeight: 700, background: '#EEF2FF', color: '#4F46E5', borderColor: '#C7D2FE' }}
+              >
+                ⚡ Quick Fill Demo Data
+              </button>
+            </div>
+
+            {quickFillNotice && (
+              <div className="card" style={{ background: '#EFF6FF', borderColor: '#BFDBFE', color: '#1E40AF', padding: '0.6rem 1rem', marginBottom: '1rem', fontSize: '0.82rem' }}>
+                ℹ {quickFillNotice}
               </div>
             )}
+
+            {formErrors.length > 0 && (
+              <div className="card" style={{ background: 'var(--red-bg)', borderColor: 'var(--red-border)', color: 'var(--red-text)', padding: '0.75rem', marginBottom: '1rem' }}>
+                <div style={{ fontWeight: 700, marginBottom: '0.25rem' }}>Please correct the following errors:</div>
+                <ul style={{ margin: 0, paddingLeft: '1.25rem', fontSize: '0.82rem' }}>
+                  {formErrors.map((err, i) => (
+                    <li key={i}>{err}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveAndComplete}>
+              {/* Section 1: Vital Signs */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--primary-navy)', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.35rem', marginBottom: '0.75rem' }}>
+                  1. Vital Signs
+                </h4>
+                <div className="form-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                  <div className="form-group">
+                    <label className="form-label">Body Temperature (°C) *</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. 38.2"
+                      value={formData.temperature}
+                      onChange={e => setFormData({ ...formData, temperature: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Heart Rate (bpm) *</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. 92"
+                      value={formData.heartRate}
+                      onChange={e => setFormData({ ...formData, heartRate: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Blood Pressure (mmHg) *</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. 118/76"
+                      value={formData.bloodPressure}
+                      onChange={e => setFormData({ ...formData, bloodPressure: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Respiratory Rate (/min)</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. 20"
+                      value={formData.respiratoryRate}
+                      onChange={e => setFormData({ ...formData, respiratoryRate: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">SpO2 (%)</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. 98"
+                      value={formData.spo2}
+                      onChange={e => setFormData({ ...formData, spo2: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 2: Blood Investigations */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--primary-navy)', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.35rem', marginBottom: '0.75rem' }}>
+                  2. Blood Investigations
+                </h4>
+                <div className="form-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
+                  <div className="form-group">
+                    <label className="form-label">Platelet Count (/µL) *</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. 145000"
+                      value={formData.plateletCount}
+                      onChange={e => setFormData({ ...formData, plateletCount: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">WBC Count (/µL) *</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. 5200"
+                      value={formData.wbcCount}
+                      onChange={e => setFormData({ ...formData, wbcCount: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Hematocrit (%) *</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. 42"
+                      value={formData.hematocrit}
+                      onChange={e => setFormData({ ...formData, hematocrit: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Hemoglobin (g/dL)</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. 13.8"
+                      value={formData.hemoglobin}
+                      onChange={e => setFormData({ ...formData, hemoglobin: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 3: Dengue Laboratory Tests */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--primary-navy)', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.35rem', marginBottom: '0.75rem' }}>
+                  3. Dengue Laboratory Tests
+                </h4>
+                <div className="form-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+                  <div className="form-group">
+                    <label className="form-label">NS1 Antigen</label>
+                    <select
+                      className="form-select"
+                      value={formData.ns1Antigen}
+                      onChange={e => setFormData({ ...formData, ns1Antigen: e.target.value as any })}
+                    >
+                      <option value="Positive">Positive</option>
+                      <option value="Negative">Negative</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Dengue IgM</label>
+                    <select
+                      className="form-select"
+                      value={formData.dengueIgm}
+                      onChange={e => setFormData({ ...formData, dengueIgm: e.target.value as any })}
+                    >
+                      <option value="Positive">Positive</option>
+                      <option value="Negative">Negative</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Dengue IgG</label>
+                    <select
+                      className="form-select"
+                      value={formData.dengueIgg}
+                      onChange={e => setFormData({ ...formData, dengueIgg: e.target.value as any })}
+                    >
+                      <option value="Negative">Negative</option>
+                      <option value="Positive">Positive</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Section 4: Symptoms */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--primary-navy)', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.35rem', marginBottom: '0.75rem' }}>
+                  4. Symptoms Present
+                </h4>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '0.5rem' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={formData.hasFever} onChange={e => setFormData({ ...formData, hasFever: e.target.checked })} />
+                    <span>Fever</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={formData.hasHeadache} onChange={e => setFormData({ ...formData, hasHeadache: e.target.checked })} />
+                    <span>Headache</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={formData.hasMusclePain} onChange={e => setFormData({ ...formData, hasMusclePain: e.target.checked })} />
+                    <span>Muscle Pain</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={formData.hasJointPain} onChange={e => setFormData({ ...formData, hasJointPain: e.target.checked })} />
+                    <span>Joint Pain</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={formData.hasNausea} onChange={e => setFormData({ ...formData, hasNausea: e.target.checked })} />
+                    <span>Nausea</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={formData.hasVomiting} onChange={e => setFormData({ ...formData, hasVomiting: e.target.checked })} />
+                    <span>Vomiting</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={formData.hasAbdominalPain} onChange={e => setFormData({ ...formData, hasAbdominalPain: e.target.checked })} />
+                    <span>Abdominal Pain</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={formData.hasRash} onChange={e => setFormData({ ...formData, hasRash: e.target.checked })} />
+                    <span>Rash</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={formData.hasBleeding} onChange={e => setFormData({ ...formData, hasBleeding: e.target.checked })} />
+                    <span>Bleeding</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={formData.hasFatigue} onChange={e => setFormData({ ...formData, hasFatigue: e.target.checked })} />
+                    <span>Fatigue</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Section 5: Treatment & Observation */}
+              <div style={{ marginBottom: '1.25rem' }}>
+                <h4 style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--primary-navy)', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.35rem', marginBottom: '0.75rem' }}>
+                  5. Treatment & Observation
+                </h4>
+                <div className="form-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                  <div className="form-group">
+                    <label className="form-label">Fluid Intake (Liters)</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. 2.5"
+                      value={formData.fluidIntake}
+                      onChange={e => setFormData({ ...formData, fluidIntake: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Medication Administered</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. DENV-01 Antiviral 600mg BID"
+                      value={formData.medication}
+                      onChange={e => setFormData({ ...formData, medication: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Adverse Events</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="None, or specify..."
+                      value={formData.adverseEvents}
+                      onChange={e => setFormData({ ...formData, adverseEvents: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Physician Notes</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="Patient observations..."
+                      value={formData.physicianNotes}
+                      onChange={e => setFormData({ ...formData, physicianNotes: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 14. SUBMIT BUTTONS */}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '1.5rem', paddingTop: '1rem', borderTop: '1px solid var(--border-light)' }}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setSelectedPatient(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={{ fontWeight: 700, padding: '0.6rem 1.6rem' }}
+                >
+                  Save & Complete Day →
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* VIEW RECORD MODAL */}
+      {viewingRecord && (
+        <div className="modal-overlay">
+          <div className="modal-content" style={{ maxWidth: '650px' }}>
+            <div className="modal-header">
+              <div>
+                <span className="badge badge-green" style={{ marginBottom: '0.25rem' }}>COMPLETED ASSESSMENT</span>
+                <h3 className="modal-title">{viewingRecord.patient.id} — Day {viewingRecord.day} Observations</h3>
+                <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                  Completed at: {viewingRecord.data.completedAt || 'Today'}
+                </div>
+              </div>
+              <button className="modal-close" onClick={() => setViewingRecord(null)}>×</button>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem', fontSize: '0.85rem' }}>
+              <div className="card" style={{ padding: '0.75rem' }}>
+                <div style={{ fontWeight: 700, color: 'var(--primary-navy)', marginBottom: '0.35rem' }}>Vital Signs</div>
+                <div>Temperature: <strong>{viewingRecord.data.temperature}°C</strong></div>
+                <div>Heart Rate: <strong>{viewingRecord.data.heartRate} bpm</strong></div>
+                <div>Blood Pressure: <strong>{viewingRecord.data.bloodPressure}</strong></div>
+                <div>SpO2: <strong>{viewingRecord.data.spo2}%</strong></div>
+              </div>
+
+              <div className="card" style={{ padding: '0.75rem' }}>
+                <div style={{ fontWeight: 700, color: 'var(--primary-navy)', marginBottom: '0.35rem' }}>Laboratory Parameters</div>
+                <div>Platelets: <strong>{parseInt(viewingRecord.data.plateletCount || '0', 10).toLocaleString()} /µL</strong></div>
+                <div>WBC: <strong>{parseInt(viewingRecord.data.wbcCount || '0', 10).toLocaleString()} /µL</strong></div>
+                <div>Hematocrit: <strong>{viewingRecord.data.hematocrit}%</strong></div>
+                <div>Hemoglobin: <strong>{viewingRecord.data.hemoglobin} g/dL</strong></div>
+              </div>
+            </div>
+
+            <div className="card" style={{ padding: '0.75rem', marginTop: '0.75rem' }}>
+              <div style={{ fontWeight: 700, color: 'var(--primary-navy)', marginBottom: '0.35rem' }}>Clinical Observations</div>
+              <div style={{ fontSize: '0.85rem' }}>Medication: <strong>{viewingRecord.data.medication}</strong></div>
+              <div style={{ fontSize: '0.85rem' }}>Adverse Events: <strong>{viewingRecord.data.adverseEvents}</strong></div>
+              <div style={{ fontSize: '0.85rem' }}>Physician Notes: <strong>{viewingRecord.data.physicianNotes || 'None'}</strong></div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1.25rem' }}>
+              <button className="btn btn-secondary" onClick={() => setViewingRecord(null)}>
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}
