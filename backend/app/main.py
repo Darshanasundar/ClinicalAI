@@ -1,7 +1,15 @@
 import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from backend.app.api import trial_routes, patient_routes, matching_routes, analysis_routes, research_routes
+from backend.app.api import (
+    trial_routes,
+    patient_routes,
+    matching_routes,
+    enrollment_routes,
+    followup_routes,
+    analysis_routes,
+    research_routes
+)
 
 app = FastAPI(
     title="AI-Powered Clinical Research Assistant API",
@@ -12,7 +20,7 @@ app = FastAPI(
 # Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # For hackathon prototype; tighten for production
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -22,6 +30,8 @@ app.add_middleware(
 app.include_router(trial_routes.router, prefix="/api/trials", tags=["Trials"])
 app.include_router(patient_routes.router, prefix="/api/patients", tags=["Patients"])
 app.include_router(matching_routes.router, prefix="/api/matching", tags=["Matching"])
+app.include_router(enrollment_routes.router, prefix="/api/enrollment", tags=["Enrollment"])
+app.include_router(followup_routes.router, prefix="/api/followup", tags=["Follow-up"])
 app.include_router(analysis_routes.router, prefix="/api/analysis", tags=["Analysis"])
 app.include_router(research_routes.router, prefix="/api/research", tags=["Research"])
 

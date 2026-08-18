@@ -1,117 +1,246 @@
-﻿import { useState } from 'react'
-import TrialView from './components/TrialView'
-import MatchingRanker from './components/MatchingRanker'
-import ClinicalTimeline from './components/ClinicalTimeline'
-import MLPredictor from './components/MLPredictor'
-import ResearchSynthesis from './components/ResearchSynthesis'
+import { useState } from 'react'
+import VolunteerDashboard from './components/VolunteerDashboard'
+import PatientMatchingView from './components/PatientMatchingView'
+import EligibilityReviewView from './components/EligibilityReviewView'
+import EnrollmentView from './components/EnrollmentView'
+import TrialManagementView from './components/TrialManagementView'
+import EndpointAnalysisView from './components/EndpointAnalysisView'
+import TrialOutcomeView from './components/TrialOutcomeView'
+import ReportsView from './components/ReportsView'
+import MLResearchView from './components/MLResearchView'
+import TrialHistoryView from './components/TrialHistoryView'
+import TrialDataUploadView from './components/TrialDataUploadView'
 
-type Tab = 'trial' | 'matching' | 'timeline' | 'ml' | 'research'
+type WorkflowStage =
+  | 'volunteers'
+  | 'matching'
+  | 'review'
+  | 'enrollment'
+  | 'execution'
+  | 'endpoints'
+  | 'outcome'
+  | 'reports'
+  | 'ml_research'
+  | 'history'
+  | 'upload'
 
-interface SelectedPatient {
-  patient_id: string
-  match_score: number
-  eligibility_status: string
+interface StepNav {
+  id: WorkflowStage
+  label: string
+  icon: string
+  stepNum?: number
 }
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<Tab>('trial')
-  const [selectedPatient, setSelectedPatient] = useState<SelectedPatient | null>(null)
+  const [currentStage, setCurrentStage] = useState<WorkflowStage>('volunteers')
+  const [selectedDisease, setSelectedDisease] = useState<string>('type2_diabetes')
+  const [selectedTrialId, setSelectedTrialId] = useState<string>('NCT05502562')
+  const [matchedCandidates, setMatchedCandidates] = useState<any[]>([])
+  const [approvedPatientIds, setApprovedPatientIds] = useState<string[]>([])
+  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null)
 
-  const tabs: { id: Tab; label: string; icon: string }[] = [
-    { id: 'trial', label: 'Trial Profile', icon: '🔬' },
-    { id: 'matching', label: 'Patient Matching', icon: '🎯' },
-    { id: 'timeline', label: 'Clinical Timeline', icon: '📈' },
-    { id: 'ml', label: 'ML Predictor', icon: '🤖' },
-    { id: 'research', label: 'Research Report', icon: '📋' },
+  const handleDiseaseChange = (d: string) => {
+    setSelectedDisease(d)
+    const newTrialId = d.toLowerCase().includes('dengue') ? 'NCT04935801' : 'NCT05502562'
+    setSelectedTrialId(newTrialId)
+  }
+
+  const workflowSteps: StepNav[] = [
+    { id: 'volunteers', label: 'Volunteer Dashboard', icon: '👥', stepNum: 1 },
+    { id: 'matching', label: 'Patient Matching', icon: '🎯', stepNum: 2 },
+    { id: 'review', label: 'Eligibility Review', icon: '📋', stepNum: 3 },
+    { id: 'enrollment', label: 'Enrollment', icon: '✍️', stepNum: 4 },
+    { id: 'execution', label: 'Trial Execution', icon: '⏱️', stepNum: 5 },
+    { id: 'endpoints', label: 'Endpoint Analysis', icon: '📊', stepNum: 6 },
+    { id: 'outcome', label: 'Trial Outcome', icon: '🏆', stepNum: 7 },
+    { id: 'reports', label: 'Reports', icon: '📑', stepNum: 8 },
+    { id: 'ml_research', label: 'ML & Research', icon: '🤖', stepNum: 9 },
+  ]
+
+  const utilityNavs: StepNav[] = [
+    { id: 'history', label: 'Trial History', icon: '🏛️' },
+    { id: 'upload', label: 'Trial Data Upload', icon: '📤' }
   ]
 
   return (
-    <div className="app-layout">
-      {/* Sidebar */}
+    <div className="app-container">
+      {/* Sidebar Navigation */}
       <aside className="sidebar">
         <div className="sidebar-header">
-          <div className="sidebar-logo">
-            <span className="logo-icon">⚕</span>
-            <div>
-              <div className="logo-title">ClinicalAI</div>
-              <div className="logo-sub">Research Assistant</div>
-            </div>
+          <div className="logo-badge">⚕</div>
+          <div>
+            <div className="logo-text-main">ClinicalAI</div>
+            <div className="logo-text-sub">Research & Matching Platform</div>
           </div>
         </div>
 
+        <div className="sidebar-workflow-title">Core Workflow</div>
         <nav className="sidebar-nav">
-          {tabs.map(tab => (
+          {workflowSteps.map(step => (
             <button
-              key={tab.id}
-              id={`nav-${tab.id}`}
-              className={`nav-item ${activeTab === tab.id ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
+              key={step.id}
+              className={`nav-item ${currentStage === step.id ? 'active' : ''}`}
+              onClick={() => setCurrentStage(step.id)}
             >
-              <span className="nav-icon">{tab.icon}</span>
-              <span className="nav-label">{tab.label}</span>
+              <span className="nav-step-num">{step.stepNum}</span>
+              <span>{step.label}</span>
+            </button>
+          ))}
+
+          <div className="sidebar-workflow-title" style={{ marginTop: '0.75rem' }}>Management & Archive</div>
+          {utilityNavs.map(step => (
+            <button
+              key={step.id}
+              className={`nav-item ${currentStage === step.id ? 'active' : ''}`}
+              onClick={() => setCurrentStage(step.id)}
+            >
+              <span>{step.icon}</span>
+              <span>{step.label}</span>
             </button>
           ))}
         </nav>
 
-        {selectedPatient && (
-          <div className="sidebar-patient-card">
-            <div className="patient-card-label">Selected Patient</div>
-            <div className="patient-card-id">{selectedPatient.patient_id}</div>
-            <div className="patient-card-score">
-              Score: <strong>{selectedPatient.match_score.toFixed(1)}</strong>
-            </div>
-            <div className={`badge ${selectedPatient.eligibility_status === 'POTENTIALLY_ELIGIBLE' ? 'badge-green' : 'badge-yellow'}`}>
-              {selectedPatient.eligibility_status === 'POTENTIALLY_ELIGIBLE' ? 'Eligible' : 'Review'}
+        <div className="sidebar-footer">
+          <div className="trial-context-card">
+            <div className="trial-context-label">Active Protocol</div>
+            <div className="trial-context-id">{selectedTrialId}</div>
+            <div className="trial-context-condition">
+              {selectedDisease.toLowerCase().includes('dengue') ? 'Dengue Antiviral DENV-01' : 'T2D Oral Semaglutide'}
             </div>
           </div>
-        )}
-
-        <div className="sidebar-footer">
-          <div className="trial-badge">NCT05502562</div>
-          <div className="trial-badge-sub">PIONEER PLUS</div>
         </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="main-content">
+      {/* Main App Content */}
+      <div className="main-wrapper">
+        {/* Top Header */}
         <header className="top-header">
-          <div className="header-breadcrumb">
-            <span className="breadcrumb-trial">NCT05502562</span>
-            <span className="breadcrumb-sep">›</span>
-            <span className="breadcrumb-tab">{tabs.find(t => t.id === activeTab)?.label}</span>
+          <div className="header-left">
+            <div className="workflow-stepper">
+              <span style={{ fontWeight: 700, color: 'var(--primary-navy)' }}>Current Stage:</span>
+              <span className="stepper-crumb active">
+                {workflowSteps.find(s => s.id === currentStage)?.label || utilityNavs.find(s => s.id === currentStage)?.label}
+              </span>
+            </div>
           </div>
-          <div className="header-meta">
-            <span className="header-tag">Phase 3b</span>
-            <span className="header-tag tag-cyan">Type 2 Diabetes</span>
-            <span className="header-tag tag-gold">Oral Semaglutide</span>
+
+          <div className="header-right">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Disease Study:</span>
+              <select
+                className="disease-selector"
+                value={selectedDisease}
+                onChange={e => handleDiseaseChange(e.target.value)}
+              >
+                <option value="type2_diabetes">Type 2 Diabetes (NCT05502562)</option>
+                <option value="dengue">Dengue Fever (NCT04935801)</option>
+              </select>
+            </div>
+
+            <div className="user-profile-badge">
+              <span style={{ color: 'var(--accent-blue)' }}>●</span>
+              <span>PI: Dr. Clinical Investigator</span>
+            </div>
           </div>
         </header>
 
-        <div className="page-content">
-          {activeTab === 'trial' && <TrialView />}
-          {activeTab === 'matching' && (
-            <MatchingRanker
-              onPatientSelect={(p) => {
-                setSelectedPatient(p)
-                setActiveTab('timeline')
+        {/* Page Body View */}
+        <main className="page-body">
+          {currentStage === 'volunteers' && (
+            <VolunteerDashboard
+              disease={selectedDisease}
+              onSelectPatient={pid => {
+                setSelectedPatientId(pid)
+                setCurrentStage('reports')
+              }}
+              onNavigateToMatching={() => setCurrentStage('matching')}
+            />
+          )}
+
+          {currentStage === 'matching' && (
+            <PatientMatchingView
+              disease={selectedDisease}
+              onDiseaseChange={handleDiseaseChange}
+              onMatchingComplete={(candidates, tId) => {
+                setMatchedCandidates(candidates)
+                setSelectedTrialId(tId)
+                setCurrentStage('review')
               }}
             />
           )}
-          {activeTab === 'timeline' && (
-            <ClinicalTimeline patientId={selectedPatient?.patient_id || null} />
-          )}
-          {activeTab === 'ml' && (
-            <MLPredictor patientId={selectedPatient?.patient_id || null} />
-          )}
-          {activeTab === 'research' && (
-            <ResearchSynthesis
-              patientId={selectedPatient?.patient_id || null}
-              matchScore={selectedPatient?.match_score || null}
-              eligibilityStatus={selectedPatient?.eligibility_status || null}
+
+          {currentStage === 'review' && (
+            <EligibilityReviewView
+              candidates={matchedCandidates}
+              trialId={selectedTrialId}
+              onProceedToEnrollment={approvedIds => {
+                setApprovedPatientIds(approvedIds)
+                setCurrentStage('enrollment')
+              }}
             />
           )}
-        </div>
-      </main>
+
+          {currentStage === 'enrollment' && (
+            <EnrollmentView
+              trialId={selectedTrialId}
+              approvedPatientIds={approvedPatientIds}
+              onProceedToExecution={() => setCurrentStage('execution')}
+            />
+          )}
+
+          {currentStage === 'execution' && (
+            <TrialManagementView
+              trialId={selectedTrialId}
+              disease={selectedDisease}
+              onProceedToEndpoints={() => setCurrentStage('endpoints')}
+              onInspectPatient={pid => {
+                setSelectedPatientId(pid)
+                setCurrentStage('reports')
+              }}
+            />
+          )}
+
+          {currentStage === 'endpoints' && (
+            <EndpointAnalysisView
+              trialId={selectedTrialId}
+              onProceedToOutcome={() => setCurrentStage('outcome')}
+            />
+          )}
+
+          {currentStage === 'outcome' && (
+            <TrialOutcomeView
+              trialId={selectedTrialId}
+              onProceedToReports={() => setCurrentStage('reports')}
+            />
+          )}
+
+          {currentStage === 'reports' && (
+            <ReportsView
+              trialId={selectedTrialId}
+              disease={selectedDisease}
+              selectedPatientId={selectedPatientId}
+              onSelectPatient={pid => setSelectedPatientId(pid)}
+            />
+          )}
+
+          {currentStage === 'ml_research' && (
+            <MLResearchView
+              patientId={selectedPatientId}
+              trialId={selectedTrialId}
+              disease={selectedDisease}
+            />
+          )}
+
+          {currentStage === 'history' && <TrialHistoryView />}
+
+          {currentStage === 'upload' && (
+            <TrialDataUploadView
+              trialId={selectedTrialId}
+              disease={selectedDisease}
+            />
+          )}
+        </main>
+      </div>
     </div>
   )
 }
