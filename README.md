@@ -130,21 +130,33 @@ ClinicalAI integrates predictive modeling alongside rigorous biostatistical test
 
 ## 📑 ICH-E3 Clinical Study Report & PDF Export
 
-The platform generates comprehensive **Level A (Individual Subject Dossiers)** and **Level B (Whole-Study Reports)** compliant with international ICH-E3 regulatory guidelines:
+The platform generates comprehensive, context-aware PDF reports compliant with international **ICH-E3** regulatory guidelines:
 
-1. **Trial Overview & Rationale**
-2. **Patient Demographics & Baseline Characteristics**
-3. **Daily Clinical Observations & Protocol Compliance**
-4. **7-Day Patient Biomarker Progression**
-5. **Adverse Events & Safety Evaluation**
-6. **Final Primary & Secondary Outcomes**
-7. **Statistical Significance Testing & Hypothesis Adjudication**
-8. **Trajectory Visualizations & Kinetic Curves**
-9. **Machine Learning Model Evaluation & Confusion Matrix**
-10. **Important Research Findings**
-11. **Study Limitations & Phase 3 Multicenter Recommendations**
+### 📊 Full Study Report PDF
+When viewing the **Full Study Report** tab, clicking **📥 Download PDF** generates a complete multi-section research paper containing:
 
-Click **`"📥 Download Official PDF Report"`** in the application to generate publication-ready PDF dossiers formatted via optimized print stylesheets.
+1. **Title, Authors & Journal Metadata**
+2. **Structured Abstract** (Background, Objective, Methods, Results, Conclusion)
+3. **Participant Demographics & Baseline Characteristics Table**
+4. **Primary & Secondary Endpoint Results** with Statistical Significance (p < 0.0001)
+5. **7-Day Longitudinal Biomarker Trajectory Table** (Platelet & Temperature)
+6. **Visual Cohort Trend Charts** (Platelet Recovery & Defervescence Curves)
+7. **ML-Assisted Outcome Adjudication** with SHAP Feature Attribution Bars
+8. **Discussion, Limitations, Conclusions & Regulatory Recommendation**
+9. **References** (ICH-GCP, WHO Dengue Guidelines, published literature)
+
+### 👤 Individual Patient Dossier PDF
+When viewing the **Individual Dossier** tab, clicking **📥 Download PDF** generates a dossier **for that specific patient only**, containing:
+
+1. **KPI Summary Cards** (Baseline/Day 7 Platelets, Temperature, Platelet Increase)
+2. **Demographic & Protocol Details Table**
+3. **Day-by-Day Clinical Observations** (Fever status, NS1 antigen, adverse events)
+4. **Platelet Recovery Trend Bars** (Days 1–7, colour-coded)
+5. **Endpoint Achievement Table** (Primary + Secondary + Safety)
+6. **ML Prediction & SHAP Attribution** for this patient
+7. **PI Certification Block** with signature lines
+
+> Select the patient from the dropdown in the **Individual Dossier** tab, then click **📥 Download PDF** to download that patient's report.
 
 ---
 

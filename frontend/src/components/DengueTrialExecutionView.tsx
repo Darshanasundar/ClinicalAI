@@ -532,6 +532,45 @@ export default function DengueTrialExecutionView({ }: Props) {
                   )}
                 </div>
 
+                {/* Quick Fill All Banner */}
+                {dayPendingPatients.length > 0 && (
+                  <div className="quick-fill-banner">
+                    <div>
+                      <div className="quick-fill-title">⚡ Quick Fill Demo Data</div>
+                      <div className="quick-fill-sub">Click for any patient to instantly auto-fill Day {currentDay} clinical values and mark them complete. No form needed.</div>
+                    </div>
+                    <button
+                      className="btn btn-sm"
+                      style={{ background: '#4F46E5', color: 'white', fontWeight: 700, whiteSpace: 'nowrap' }}
+                      onClick={() => {
+                        // Quick-fill all pending patients at once
+                        const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                        let updatedRecords = { ...trialRecords }
+                        dayPendingPatients.forEach(p => {
+                          const preset = DEMO_PRESETS[p.id]?.[currentDay]
+                          if (preset) {
+                            updatedRecords = {
+                              ...updatedRecords,
+                              [p.id]: { ...(updatedRecords[p.id] || {}), [currentDay]: { ...EMPTY_FORM, ...preset, completedAt: nowTime } }
+                            }
+                          }
+                        })
+                        setTrialRecords(updatedRecords)
+                        setNotification(`✓ All ${dayPendingPatients.length} pending patients auto-filled and completed for Day ${currentDay}.`)
+                        setTimeout(() => setNotification(null), 4000)
+                        const completedForThisDay = INITIAL_PATIENTS.filter(p => !!updatedRecords[p.id]?.[currentDay])
+                        if (completedForThisDay.length === 5) {
+                          const newCompletedDays = Array.from(new Set([...completedDays, currentDay]))
+                          setCompletedDays(newCompletedDays)
+                          if (currentDay < 7) { setCurrentDay(currentDay + 1) }
+                        }
+                      }}
+                    >
+                      ⚡ Fill All {dayPendingPatients.length} Pending
+                    </button>
+                  </div>
+                )}
+
                 {dayPendingPatients.length === 0 ? (
                   <div style={{ padding: '2rem', textAlign: 'center', color: '#15803D', background: '#F0FDF4', borderRadius: '8px' }}>
                     <div style={{ fontSize: '1.1rem', fontWeight: 700 }}>✓ No Pending Patients</div>
@@ -548,7 +587,8 @@ export default function DengueTrialExecutionView({ }: Props) {
                           <th>Age</th>
                           <th>Gender</th>
                           <th>Status</th>
-                          <th>Action</th>
+                          <th>⚡ Quick Complete</th>
+                          <th>Enter Manually</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -564,11 +604,35 @@ export default function DengueTrialExecutionView({ }: Props) {
                             </td>
                             <td>
                               <button
-                                className="btn btn-primary btn-sm"
-                                style={{ fontWeight: 700, padding: '0.35rem 0.85rem' }}
+                                className="btn btn-sm"
+                                style={{ background: '#4F46E5', color: 'white', fontWeight: 700 }}
+                                onClick={() => {
+                                  const preset = DEMO_PRESETS[p.id]?.[currentDay]
+                                  if (!preset) return
+                                  const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                                  const record = { ...EMPTY_FORM, ...preset, completedAt: nowTime }
+                                  const updatedRecords = { ...trialRecords, [p.id]: { ...(trialRecords[p.id] || {}), [currentDay]: record } }
+                                  setTrialRecords(updatedRecords)
+                                  setNotification(`${p.id} — Day ${currentDay} auto-completed with demo data.`)
+                                  setTimeout(() => setNotification(null), 3000)
+                                  const completedForThisDay = INITIAL_PATIENTS.filter(pt => !!updatedRecords[pt.id]?.[currentDay])
+                                  if (completedForThisDay.length === 5) {
+                                    const newCompletedDays = Array.from(new Set([...completedDays, currentDay]))
+                                    setCompletedDays(newCompletedDays)
+                                    if (currentDay < 7) { setCurrentDay(currentDay + 1) }
+                                  }
+                                }}
+                              >
+                                ⚡ Quick Fill
+                              </button>
+                            </td>
+                            <td>
+                              <button
+                                className="btn btn-secondary btn-sm"
+                                style={{ fontWeight: 600 }}
                                 onClick={() => handleOpenForm(p)}
                               >
-                                Enter Data →
+                                ✏ Enter Data
                               </button>
                             </td>
                           </tr>
