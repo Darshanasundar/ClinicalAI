@@ -226,7 +226,6 @@ export default function VolunteerDashboard({ disease, onSelectPatient, onNavigat
                   <th>Match Score</th>
                   <th>Consent</th>
                   <th>Associated Trial</th>
-                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -269,14 +268,7 @@ export default function VolunteerDashboard({ disease, onSelectPatient, onNavigat
                       <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8rem' }}>
                         {v.Trial_ID || (isDengue ? 'NCT04935801' : 'NCT05502562')}
                       </td>
-                      <td>
-                        <button
-                          className="btn btn-secondary btn-sm"
-                          onClick={() => onSelectPatient(v.Patient_ID)}
-                        >
-                          Inspect Report
-                        </button>
-                      </td>
+
                     </tr>
                   )
                 })}
