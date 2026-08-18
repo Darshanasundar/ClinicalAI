@@ -28,7 +28,6 @@
 |---|---|
 | 🔍 **Smart Patient Matching** | Hybrid RAG engine — dense embeddings + BM25 lexical search + cross-encoder reranking |
 | 📋 **Clinical Trial Execution** | Protocol-driven day-by-day trial management with sequential day gating |
-| ⚡ **Quick Fill (Demo Mode)** | One-click auto-populate daily observation forms with realistic clinical values |
 | 📊 **Endpoint Analysis** | Primary & secondary endpoint tracking with cohort-level KPI dashboards |
 | 🤖 **ML Outcome Adjudication** | Gradient Boosting + Random Forest ensemble with SHAP interpretability |
 | 📄 **Context-Aware PDF Export** | Full Study Report *or* Individual Patient Dossier — each exports only what you're viewing |
@@ -38,69 +37,36 @@
 
 ## 🏛 Architecture
 
-```mermaid
-flowchart TD
-    User(["👤 Clinical Researcher"])
-
-    subgraph Frontend["🖥️ React Frontend (Vite + TypeScript)"]
-        UI1["Volunteer Dashboard"]
-        UI2["Patient Matching"]
-        UI3["Eligibility Review"]
-        UI4["Enrollment Registry"]
-        UI5["Trial Execution"]
-        UI6["Endpoint Analysis"]
-        UI7["Trial Outcome"]
-        UI8["Reports & PDF"]
-        UI9["ML & Research Insights"]
-    end
-
-    subgraph API["⚙️ FastAPI Backend"]
-        R1["/api/patients — Search & Filter"]
-        R2["/api/matching — RAG Matching"]
-        R3["/api/enrollment — Enroll Cohort"]
-        R4["/api/followup — Day-by-Day Records"]
-        R5["/api/analysis — Stats & ML"]
-    end
-
-    subgraph Matching["🔍 Patient Matching Engine"]
-        M1["BGE-Small Dense Embeddings"]
-        M2["BM25 Lexical Search"]
-        M3["MS-MARCO Cross-Encoder Reranking"]
-        M4["Rule-Based Eligibility Filter"]
-    end
-
-    subgraph Execution["📋 Trial Execution Engine"]
-        E1["Sequential Day-Gating (Day 1→7)"]
-        E2["Daily Observation Forms"]
-        E3["Patient Withdrawal Handler"]
-        E4["Biomarker Trajectory Tracker"]
-    end
-
-    subgraph ML["🤖 ML & Reporting Engine"]
-        ML1["Gradient Boosting + Random Forest Ensemble"]
-        ML2["SHAP Feature Attribution"]
-        ML3["Paired t-Test & Statistical Analysis"]
-        ML4["ICH-E3 PDF Report Generator"]
-        ML5["Context-Aware PDF Export"]
-    end
-
-    User --> Frontend
-    Frontend --> API
-    R2 --> Matching
-    R4 --> Execution
-    R5 --> ML
-    ML --> UI8
-    ML --> UI9
+```
+┌────────────────────────────────────────────────────────────────┐
+│          Clinical Trial Matching and Research Assistant         │
+├──────────────────────────┬─────────────────────────────────────┤
+│   Patient Matching       │   Trial Execution Engine            │
+│   ─────────────────      │   ─────────────────────────         │
+│   • BGE-Small Embeddings │   • Sequential Day-Gating           │
+│   • BM25 Lexical Search  │   • Daily Observation Forms         │
+│   • MS-MARCO Reranking   │   • Real-Time Patient Withdrawal    │
+│   • Rule-Based Filters   │   • Biomarker Trajectory Tracking   │
+└──────────────────────────┴──────────────┬──────────────────────┘
+                                          │
+                            ┌─────────────▼──────────────┐
+                            │   ML & Reporting Engine     │
+                            │   ─────────────────────     │
+                            │   • Gradient Boosting + RF  │
+                            │   • SHAP Feature Attribution│
+                            │   • ICH-E3 PDF Study Reports│
+                            │   • Context-Aware PDF Export│
+                            └────────────────────────────┘
 ```
 
 **Technology Stack:**
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | React 18, TypeScript, Vite, Recharts, Vanilla CSS |
 | **Backend** | Python 3.10+, FastAPI, Pydantic v2, Uvicorn |
 | **ML / Data Science** | Scikit-Learn, XGBoost, SHAP, NumPy, Pandas, SciPy |
 | **RAG / Search** | Sentence-Transformers (`BAAI/bge-small-en-v1.5`), `rank_bm25`, Cross-Encoder (`ms-marco-MiniLM-L-6-v2`) |
+| **Frontend** | React 18, TypeScript, Vite, Recharts, Vanilla CSS |
 | **Testing** | Pytest, Pytest-Asyncio — 86 test cases |
 
 ---
