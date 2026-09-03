@@ -1,11 +1,15 @@
 import { useState, useEffect } from 'react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 
+import LockedOverlay from './LockedOverlay'
+
 interface Props {
   trialId: string
   disease: string
   selectedPatientId: string | null
   onSelectPatient: (pid: string) => void
+  locked?: boolean
+  onGoToExecution?: () => void
 }
 
 const PAPER_PATIENTS = ['P001','P002','P003','P004','P005']
@@ -31,7 +35,11 @@ const cohortTempChart = DAYS.map((d, i) => ({
   'Cohort Mean': +(Object.values(DEMO).reduce((s, p) => s + p.temps[i], 0) / 5).toFixed(2)
 }))
 
-export default function ReportsView({ trialId, disease: _disease, selectedPatientId, onSelectPatient }: Props) {
+export default function ReportsView({ trialId, disease: _disease, selectedPatientId, onSelectPatient, locked, onGoToExecution }: Props) {
+  if (locked) {
+    return <LockedOverlay onGoToExecution={onGoToExecution} />
+  }
+
   const [reportMode, setReportMode] = useState<'STUDY' | 'INDIVIDUAL'>('STUDY')
   const [selectedPid, setSelectedPid] = useState(selectedPatientId || 'P001')
   const [mlEvaluation, setMlEvaluation] = useState<any>(null)
@@ -252,7 +260,7 @@ export default function ReportsView({ trialId, disease: _disease, selectedPatien
     `
 
     /* ── SECTIONS 2–6: Individual Patient Dossiers ── */
-    const dossiers = PAPER_PATIENTS.map(pid => {
+    const _dossiers = PAPER_PATIENTS.map(pid => {
       const p = DEMO[pid as keyof typeof DEMO]
       const chg = p.final - p.baseline
       return `
@@ -347,6 +355,7 @@ export default function ReportsView({ trialId, disease: _disease, selectedPatien
         <div class="footnote">Participant: ${pid} | Protocol: ${trialId} | ${pubDate} | ClinicalAI Research Institute | Synthetic prototype — not real patient data.</div>
       `
     }).join('')
+    void _dossiers
 
     /* ── Build body based on current view mode ── */
     let printTitle: string

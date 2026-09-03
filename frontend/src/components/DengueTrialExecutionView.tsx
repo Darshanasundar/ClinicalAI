@@ -134,7 +134,7 @@ interface Props {
   onProceedToEndpoints?: () => void
 }
 
-export default function DengueTrialExecutionView({ }: Props) {
+export default function DengueTrialExecutionView({ onProceedToEndpoints }: Props) {
   // In-Memory Prototype State: always resets on fresh mount
   const [currentDay, setCurrentDay] = useState<number>(1)
   const [completedDays, setCompletedDays] = useState<number[]>([])
@@ -347,7 +347,7 @@ export default function DengueTrialExecutionView({ }: Props) {
           </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
           {viewMode === 'RESULTS' ? (
             <button className="btn btn-secondary" onClick={() => setViewMode('EXECUTION')}>
               ← Back to Daily Execution
@@ -361,6 +361,15 @@ export default function DengueTrialExecutionView({ }: Props) {
               title={!isTrialCompleted ? 'Complete all 35 patient-day records to unlock' : 'View full results and ML insights'}
             >
               {isTrialCompleted ? '🎉 View Final Results & ML Analysis →' : '🔒 Final Results (Complete 35/35)'}
+            </button>
+          )}
+          {onProceedToEndpoints && (
+            <button
+              className="btn btn-primary"
+              onClick={onProceedToEndpoints}
+              style={{ fontWeight: 700 }}
+            >
+              Proceed to Endpoint Analysis →
             </button>
           )}
         </div>

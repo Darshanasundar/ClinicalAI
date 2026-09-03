@@ -1,10 +1,14 @@
 import { useState, useEffect } from 'react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
 
+import LockedOverlay from './LockedOverlay'
+
 interface Props {
   patientId: string | null
   trialId: string
   disease: string
+  locked?: boolean
+  onGoToExecution?: () => void
 }
 
 const PATIENTS = ['P001','P002','P003','P004','P005']
@@ -46,7 +50,11 @@ const LITERATURE = [
   { study: 'Qing et al. (2010)', findings: 'GTP analogue antivirals targeting NS5 demonstrate synergistic effect with NS3 helicase inhibitors in dengue serotypes.', relevance: 'Supports combination therapy design for Phase III.' },
 ]
 
-export default function MLResearchView({ patientId, trialId, disease }: Props) {
+export default function MLResearchView({ patientId, trialId, disease, locked, onGoToExecution }: Props) {
+  if (locked) {
+    return <LockedOverlay onGoToExecution={onGoToExecution} />
+  }
+
   const [targetId, setTargetId] = useState(patientId || 'P001')
   const [activeTab, setActiveTab] = useState<'cohort' | 'individual' | 'features' | 'literature'>('cohort')
   const [loading, setLoading] = useState(false)

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import VolunteerDashboard from './components/VolunteerDashboard'
 import PatientMatchingView from './components/PatientMatchingView'
 import EligibilityReviewView from './components/EligibilityReviewView'
@@ -10,6 +10,7 @@ import ReportsView from './components/ReportsView'
 import MLResearchView from './components/MLResearchView'
 import TrialHistoryView from './components/TrialHistoryView'
 import TrialDataUploadView from './components/TrialDataUploadView'
+import { HistoricalRecord } from './components/TrialDossierView'
 
 type WorkflowStage =
   | 'volunteers'
@@ -31,6 +32,8 @@ interface StepNav {
   stepNum?: number
 }
 
+const RESULT_STAGES: WorkflowStage[] = ['endpoints', 'outcome', 'reports', 'ml_research']
+
 export default function App() {
   const [currentStage, setCurrentStage] = useState<WorkflowStage>('volunteers')
   const [selectedDisease, setSelectedDisease] = useState<string>('type2_diabetes')
@@ -39,10 +42,75 @@ export default function App() {
   const [approvedPatientIds, setApprovedPatientIds] = useState<string[]>([])
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null)
 
+  // Track trial execution status per protocol
+  const [trialExecutionCompleted, setTrialExecutionCompleted] = useState<boolean>(false)
+
+  // Track execution history records (saved in state + localStorage)
+  const [executionHistory, setExecutionHistory] = useState<HistoricalRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem('clinical_ai_trial_history')
+      return saved ? JSON.parse(saved) : []
+    } catch {
+      return []
+    }
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('clinical_ai_trial_history', JSON.stringify(executionHistory))
+    } catch {
+      // Ignore storage errors
+    }
+  }, [executionHistory])
+
   const handleDiseaseChange = (d: string) => {
     setSelectedDisease(d)
     const newTrialId = d.toLowerCase().includes('dengue') ? 'NCT04935801' : 'NCT05502562'
     setSelectedTrialId(newTrialId)
+    // Results lock again for new protocol until executed
+    setTrialExecutionCompleted(false)
+  }
+
+  const handleExecutionComplete = () => {
+    setTrialExecutionCompleted(true)
+
+    const isDengue = selectedTrialId.includes('4935801') || selectedDisease.toLowerCase().includes('dengue')
+    const now = new Date()
+    const timestamp = now.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+
+    const newRecord: HistoricalRecord = {
+      trial_id: selectedTrialId,
+      title: isDengue
+        ? 'DENV-01: Phase II Longitudinal Evaluation of Antiviral Efficacy & Platelet Restoration in Acute Dengue'
+        : 'PIONEER-EXT: Long-Term Glycemic Control & Multi-Biomarker Outcomes with Oral Semaglutide',
+      disease: isDengue ? 'Dengue Fever' : 'Type 2 Diabetes',
+      intervention: isDengue ? 'DENV-01 Antiviral 300mg BID' : 'Oral Semaglutide 14mg Once Daily',
+      phase: isDengue ? 'Phase 2' : 'Phase 3b',
+      completed_at: timestamp,
+      is_live_session: true,
+      participants: isDengue ? 5 : 112,
+      primary_endpoint_result: isDengue
+        ? 'Platelet count recovery ≥150,000/µL by Day 7 achieved in 100% (5/5) subjects (p < 0.0001)'
+        : 'Mean HbA1c reduction of -1.38% (p < 0.0001 vs baseline)',
+      final_outcome: 'SUCCESS',
+      summary_report: isDengue
+        ? 'Completed 7-day intensive clinical monitoring with 100% protocol adherence. All evaluable subjects exhibited rapid defervescence, platelet stabilization, and zero drug-related serious adverse events.'
+        : 'Completed full multi-week execution with statistically significant HbA1c reduction, stable fasting blood glucose, and positive safety tolerance across all evaluable subjects.'
+    }
+
+    setExecutionHistory(prev => {
+      // Avoid duplicate consecutive entries with identical timestamp
+      const filtered = prev.filter(p => !(p.trial_id === newRecord.trial_id && p.completed_at === newRecord.completed_at))
+      return [newRecord, ...filtered]
+    })
+
+    setCurrentStage('endpoints')
   }
 
   const workflowSteps: StepNav[] = [
@@ -62,6 +130,10 @@ export default function App() {
     { id: 'upload', label: 'Trial Data Upload', icon: '📤' }
   ]
 
+  const isLockedStage = (stageId: WorkflowStage) => {
+    return RESULT_STAGES.includes(stageId) && !trialExecutionCompleted
+  }
+
   return (
     <div className="app-container">
       {/* Sidebar Navigation */}
@@ -76,16 +148,26 @@ export default function App() {
 
         <div className="sidebar-workflow-title">Core Workflow</div>
         <nav className="sidebar-nav">
-          {workflowSteps.map(step => (
-            <button
-              key={step.id}
-              className={`nav-item ${currentStage === step.id ? 'active' : ''}`}
-              onClick={() => setCurrentStage(step.id)}
-            >
-              <span className="nav-step-num">{step.stepNum}</span>
-              <span>{step.label}</span>
-            </button>
-          ))}
+          {workflowSteps.map(step => {
+            const locked = isLockedStage(step.id)
+            return (
+              <button
+                key={step.id}
+                className={`nav-item ${currentStage === step.id ? 'active' : ''}`}
+                onClick={() => setCurrentStage(step.id)}
+                title={locked ? 'Requires Trial Execution completion' : undefined}
+                style={{ opacity: locked && currentStage !== step.id ? 0.75 : 1 }}
+              >
+                <span className="nav-step-num">{step.stepNum}</span>
+                <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                  <span>{step.label}</span>
+                  {locked && (
+                    <span style={{ fontSize: '0.72rem', marginLeft: 'auto', opacity: 0.8 }}>🔒</span>
+                  )}
+                </span>
+              </button>
+            )
+          })}
 
           <div className="sidebar-workflow-title" style={{ marginTop: '0.75rem' }}>Management & Archive</div>
           {utilityNavs.map(step => (
@@ -95,7 +177,14 @@ export default function App() {
               onClick={() => setCurrentStage(step.id)}
             >
               <span>{step.icon}</span>
-              <span>{step.label}</span>
+              <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                <span>{step.label}</span>
+                {step.id === 'history' && executionHistory.length > 0 && (
+                  <span className="badge badge-green" style={{ fontSize: '0.65rem', padding: '0.1rem 0.4rem', marginLeft: 'auto' }}>
+                    {executionHistory.length}
+                  </span>
+                )}
+              </span>
             </button>
           ))}
         </nav>
@@ -106,6 +195,12 @@ export default function App() {
             <div className="trial-context-id">{selectedTrialId}</div>
             <div className="trial-context-condition">
               {selectedDisease.toLowerCase().includes('dengue') ? 'Dengue Antiviral DENV-01' : 'T2D Oral Semaglutide'}
+            </div>
+            <div style={{ marginTop: '0.4rem', fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <span style={{ color: trialExecutionCompleted ? '#059669' : '#D97706' }}>●</span>
+              <span style={{ color: 'var(--text-secondary)' }}>
+                {trialExecutionCompleted ? 'Execution Complete' : 'Execution Pending'}
+              </span>
             </div>
           </div>
         </div>
@@ -121,6 +216,11 @@ export default function App() {
               <span className="stepper-crumb active">
                 {workflowSteps.find(s => s.id === currentStage)?.label || utilityNavs.find(s => s.id === currentStage)?.label}
               </span>
+              {isLockedStage(currentStage) && (
+                <span className="badge badge-amber" style={{ fontSize: '0.75rem', marginLeft: '0.5rem' }}>
+                  🔒 Execution Pending
+                </span>
+              )}
             </div>
           </div>
 
@@ -192,7 +292,7 @@ export default function App() {
             <TrialManagementView
               trialId={selectedTrialId}
               disease={selectedDisease}
-              onProceedToEndpoints={() => setCurrentStage('endpoints')}
+              onProceedToEndpoints={handleExecutionComplete}
               onInspectPatient={pid => {
                 setSelectedPatientId(pid)
                 setCurrentStage('reports')
@@ -204,6 +304,8 @@ export default function App() {
             <EndpointAnalysisView
               trialId={selectedTrialId}
               onProceedToOutcome={() => setCurrentStage('outcome')}
+              locked={!trialExecutionCompleted}
+              onGoToExecution={() => setCurrentStage('execution')}
             />
           )}
 
@@ -211,6 +313,8 @@ export default function App() {
             <TrialOutcomeView
               trialId={selectedTrialId}
               onProceedToReports={() => setCurrentStage('reports')}
+              locked={!trialExecutionCompleted}
+              onGoToExecution={() => setCurrentStage('execution')}
             />
           )}
 
@@ -220,6 +324,8 @@ export default function App() {
               disease={selectedDisease}
               selectedPatientId={selectedPatientId}
               onSelectPatient={pid => setSelectedPatientId(pid)}
+              locked={!trialExecutionCompleted}
+              onGoToExecution={() => setCurrentStage('execution')}
             />
           )}
 
@@ -228,10 +334,14 @@ export default function App() {
               patientId={selectedPatientId}
               trialId={selectedTrialId}
               disease={selectedDisease}
+              locked={!trialExecutionCompleted}
+              onGoToExecution={() => setCurrentStage('execution')}
             />
           )}
 
-          {currentStage === 'history' && <TrialHistoryView />}
+          {currentStage === 'history' && (
+            <TrialHistoryView executionHistory={executionHistory} />
+          )}
 
           {currentStage === 'upload' && (
             <TrialDataUploadView

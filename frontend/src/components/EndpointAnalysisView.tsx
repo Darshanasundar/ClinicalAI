@@ -21,9 +21,13 @@ interface CohortAnalysis {
   secondary: EndpointMetric[]
 }
 
+import LockedOverlay from './LockedOverlay'
+
 interface Props {
   trialId: string
   onProceedToOutcome: () => void
+  locked?: boolean
+  onGoToExecution?: () => void
 }
 
 // Static dengue demo endpoint data
@@ -61,7 +65,11 @@ const radarData = [
   { endpoint: 'Seroconversion', achieved: 100, target: 60 },
 ]
 
-export default function EndpointAnalysisView({ trialId, onProceedToOutcome }: Props) {
+export default function EndpointAnalysisView({ trialId, onProceedToOutcome, locked, onGoToExecution }: Props) {
+  if (locked) {
+    return <LockedOverlay onGoToExecution={onGoToExecution} />
+  }
+
   const [analysis, setAnalysis] = useState<CohortAnalysis | null>(null)
   const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState<'primary' | 'secondary' | 'charts'>('primary')

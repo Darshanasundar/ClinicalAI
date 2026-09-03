@@ -13,9 +13,13 @@ interface TrialOutcome {
   evaluable_participants: number
 }
 
+import LockedOverlay from './LockedOverlay'
+
 interface Props {
   trialId: string
   onProceedToReports: () => void
+  locked?: boolean
+  onGoToExecution?: () => void
 }
 
 const DEMO_OUTCOME: TrialOutcome = {
@@ -65,7 +69,11 @@ const endpointBarData = [
   { name: 'Seroconversion', rate: 100, threshold: 60 },
 ]
 
-export default function TrialOutcomeView({ trialId, onProceedToReports }: Props) {
+export default function TrialOutcomeView({ trialId, onProceedToReports, locked, onGoToExecution }: Props) {
+  if (locked) {
+    return <LockedOverlay onGoToExecution={onGoToExecution} />
+  }
+
   const [outcome, setOutcome] = useState<TrialOutcome | null>(null)
   const [loading, setLoading] = useState(true)
 

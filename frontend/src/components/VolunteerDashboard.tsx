@@ -35,7 +35,7 @@ interface Props {
   onNavigateToMatching: () => void
 }
 
-export default function VolunteerDashboard({ disease, onSelectPatient, onNavigateToMatching }: Props) {
+export default function VolunteerDashboard({ disease, onSelectPatient: _onSelectPatient, onNavigateToMatching }: Props) {
   const [volunteers, setVolunteers] = useState<Volunteer[]>([])
   const [stats, setStats] = useState<Stats | null>(null)
   const [loading, setLoading] = useState(true)
