@@ -32,8 +32,6 @@ interface StepNav {
   stepNum?: number
 }
 
-const RESULT_STAGES: WorkflowStage[] = ['endpoints', 'outcome', 'reports', 'ml_research']
-
 export default function App() {
   const [currentStage, setCurrentStage] = useState<WorkflowStage>('volunteers')
   const [selectedDisease, setSelectedDisease] = useState<string>('type2_diabetes')
@@ -41,9 +39,6 @@ export default function App() {
   const [matchedCandidates, setMatchedCandidates] = useState<any[]>([])
   const [approvedPatientIds, setApprovedPatientIds] = useState<string[]>([])
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null)
-
-  // Track trial execution status per protocol
-  const [trialExecutionCompleted, setTrialExecutionCompleted] = useState<boolean>(false)
 
   // Track execution history records (saved in state + localStorage)
   const [executionHistory, setExecutionHistory] = useState<HistoricalRecord[]>(() => {
@@ -67,13 +62,9 @@ export default function App() {
     setSelectedDisease(d)
     const newTrialId = d.toLowerCase().includes('dengue') ? 'NCT04935801' : 'NCT05502562'
     setSelectedTrialId(newTrialId)
-    // Results lock again for new protocol until executed
-    setTrialExecutionCompleted(false)
   }
 
   const handleExecutionComplete = () => {
-    setTrialExecutionCompleted(true)
-
     const isDengue = selectedTrialId.includes('4935801') || selectedDisease.toLowerCase().includes('dengue')
     const now = new Date()
     const timestamp = now.toLocaleDateString('en-US', {
@@ -130,10 +121,6 @@ export default function App() {
     { id: 'upload', label: 'Trial Data Upload', icon: '📤' }
   ]
 
-  const isLockedStage = (stageId: WorkflowStage) => {
-    return RESULT_STAGES.includes(stageId) && !trialExecutionCompleted
-  }
-
   return (
     <div className="app-container">
       {/* Sidebar Navigation */}
@@ -148,26 +135,16 @@ export default function App() {
 
         <div className="sidebar-workflow-title">Core Workflow</div>
         <nav className="sidebar-nav">
-          {workflowSteps.map(step => {
-            const locked = isLockedStage(step.id)
-            return (
-              <button
-                key={step.id}
-                className={`nav-item ${currentStage === step.id ? 'active' : ''}`}
-                onClick={() => setCurrentStage(step.id)}
-                title={locked ? 'Requires Trial Execution completion' : undefined}
-                style={{ opacity: locked && currentStage !== step.id ? 0.75 : 1 }}
-              >
-                <span className="nav-step-num">{step.stepNum}</span>
-                <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                  <span>{step.label}</span>
-                  {locked && (
-                    <span style={{ fontSize: '0.72rem', marginLeft: 'auto', opacity: 0.8 }}>🔒</span>
-                  )}
-                </span>
-              </button>
-            )
-          })}
+          {workflowSteps.map(step => (
+            <button
+              key={step.id}
+              className={`nav-item ${currentStage === step.id ? 'active' : ''}`}
+              onClick={() => setCurrentStage(step.id)}
+            >
+              <span className="nav-step-num">{step.stepNum}</span>
+              <span>{step.label}</span>
+            </button>
+          ))}
 
           <div className="sidebar-workflow-title" style={{ marginTop: '0.75rem' }}>Management & Archive</div>
           {utilityNavs.map(step => (
@@ -197,10 +174,8 @@ export default function App() {
               {selectedDisease.toLowerCase().includes('dengue') ? 'Dengue Antiviral DENV-01' : 'T2D Oral Semaglutide'}
             </div>
             <div style={{ marginTop: '0.4rem', fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <span style={{ color: trialExecutionCompleted ? '#059669' : '#D97706' }}>●</span>
-              <span style={{ color: 'var(--text-secondary)' }}>
-                {trialExecutionCompleted ? 'Execution Complete' : 'Execution Pending'}
-              </span>
+              <span style={{ color: '#059669' }}>●</span>
+              <span style={{ color: 'var(--text-secondary)' }}>Protocol Active</span>
             </div>
           </div>
         </div>
@@ -216,11 +191,6 @@ export default function App() {
               <span className="stepper-crumb active">
                 {workflowSteps.find(s => s.id === currentStage)?.label || utilityNavs.find(s => s.id === currentStage)?.label}
               </span>
-              {isLockedStage(currentStage) && (
-                <span className="badge badge-amber" style={{ fontSize: '0.75rem', marginLeft: '0.5rem' }}>
-                  🔒 Execution Pending
-                </span>
-              )}
             </div>
           </div>
 
@@ -304,8 +274,6 @@ export default function App() {
             <EndpointAnalysisView
               trialId={selectedTrialId}
               onProceedToOutcome={() => setCurrentStage('outcome')}
-              locked={!trialExecutionCompleted}
-              onGoToExecution={() => setCurrentStage('execution')}
             />
           )}
 
@@ -313,8 +281,6 @@ export default function App() {
             <TrialOutcomeView
               trialId={selectedTrialId}
               onProceedToReports={() => setCurrentStage('reports')}
-              locked={!trialExecutionCompleted}
-              onGoToExecution={() => setCurrentStage('execution')}
             />
           )}
 
@@ -324,8 +290,6 @@ export default function App() {
               disease={selectedDisease}
               selectedPatientId={selectedPatientId}
               onSelectPatient={pid => setSelectedPatientId(pid)}
-              locked={!trialExecutionCompleted}
-              onGoToExecution={() => setCurrentStage('execution')}
             />
           )}
 
@@ -334,8 +298,6 @@ export default function App() {
               patientId={selectedPatientId}
               trialId={selectedTrialId}
               disease={selectedDisease}
-              locked={!trialExecutionCompleted}
-              onGoToExecution={() => setCurrentStage('execution')}
             />
           )}
 
