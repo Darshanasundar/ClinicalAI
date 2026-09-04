@@ -2,14 +2,15 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
 from pathlib import Path
-import pandas as pd
 from backend.app.services.trial_parser import TrialParser
+from backend.app.services.clinical_trials_gov_service import ClinicalTrialsGovService
 
 router = APIRouter()
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 TRIALS_DIR = PROJECT_ROOT
 _parser = TrialParser()
+_gov_service = ClinicalTrialsGovService()
 
 
 # ============================================================
@@ -34,36 +35,25 @@ class TrialSchema(BaseModel):
     title: Optional[str] = None
     condition: str
     phase: Optional[str] = "Phase 2/3"
+    status: Optional[str] = "ACTIVE"
     intervention: InterventionSchema
     eligibility: EligibilitySchema
+    structured_criteria: Optional[List[Dict[str, Any]]] = None
     outcomes: Dict[str, List[str]]
     study_design: Dict[str, Any]
     timeframes: List[str]
 
 
 # ============================================================
-# GET ALL SUPPORTED TRIALS
+# GET ALL AVAILABLE TRIALS (DYNAMIC)
 # ============================================================
 
 @router.get("/", response_model=List[Dict[str, Any]])
 def list_trials():
     """
-    List all supported clinical trials across diseases.
+    List all available clinical trials in the dynamic registry/cache.
     """
-    trials = []
-    for tid in ["NCT05502562", "NCT04935801"]:
-        parsed = _parser.parse(tid)
-        trials.append({
-            "trial_id": parsed["trial_id"],
-            "title": parsed["title"],
-            "condition": parsed["condition"],
-            "phase": parsed.get("phase", "Phase 3b"),
-            "disease": "Type 2 Diabetes" if "Diabetes" in parsed["condition"] else "Dengue",
-            "intervention": parsed["intervention"]["name"],
-            "timeframes": parsed.get("timeframes", []),
-            "enrollment_target": parsed.get("study_design", {}).get("enrollment", 200)
-        })
-    return trials
+    return _gov_service.list_available_trials()
 
 
 # ============================================================
@@ -73,10 +63,11 @@ def list_trials():
 @router.get("/{trial_id}", response_model=TrialSchema)
 def get_trial_details(trial_id: str):
     """
-    Get structured clinical trial information.
+    Get structured clinical trial information and canonical criteria.
     Example:
         GET /api/trials/NCT05502562
         GET /api/trials/NCT04935801
+        GET /api/trials/NCT03552718
     """
     normalized_id = trial_id.strip().upper()
     csv_path = TRIALS_DIR / f"{normalized_id}.csv"
@@ -86,11 +77,13 @@ def get_trial_details(trial_id: str):
         return TrialSchema(
             trial_id=parsed["trial_id"],
             title=parsed.get("title", f"Study {normalized_id}"),
-            condition=parsed["condition"],
-            phase=parsed.get("phase", "Phase 3b"),
-            intervention=InterventionSchema(**parsed["intervention"]),
-            eligibility=EligibilitySchema(**parsed["eligibility"]),
-            outcomes=parsed["outcomes"],
+            condition=parsed.get("condition", "Clinical Research"),
+            phase=parsed.get("phase", "Phase 2/3"),
+            status=parsed.get("status", "COMPLETED"),
+            intervention=InterventionSchema(**parsed.get("intervention", {"name": "Protocol Treatment", "type": "Drug"})),
+            eligibility=EligibilitySchema(**parsed.get("eligibility", {"inclusion": [], "exclusion": []})),
+            structured_criteria=parsed.get("structured_criteria", []),
+            outcomes=parsed.get("outcomes", {"primary": [], "secondary": []}),
             study_design=parsed.get("study_design", {}),
             timeframes=parsed.get("timeframes", ["Baseline", "Follow-up"])
         )
@@ -99,6 +92,32 @@ def get_trial_details(trial_id: str):
             status_code=500,
             detail=f"Failed to load trial {trial_id}: {str(exc)}"
         )
+
+
+# ============================================================
+# INGEST TRIAL FROM CLINICALTRIALS.GOV
+# ============================================================
+
+@router.post("/fetch/{nct_id}", response_model=TrialSchema)
+def fetch_and_ingest_trial(nct_id: str):
+    """
+    Dynamically ingest a new trial by NCT ID from ClinicalTrials.gov API.
+    Example:
+        POST /api/trials/fetch/NCT03552718
+    """
+    normalized_id = nct_id.strip().upper()
+    fetched = _gov_service.fetch_from_api(normalized_id)
+    if not fetched:
+        # Fall back to parser or local registry
+        fetched = _gov_service.get_trial(normalized_id)
+
+    if not fetched:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Trial {nct_id} could not be retrieved from ClinicalTrials.gov API or local cache."
+        )
+
+    return get_trial_details(normalized_id)
 
 
 # ============================================================

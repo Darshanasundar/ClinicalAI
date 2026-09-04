@@ -13,7 +13,7 @@ No external API keys required.
 import re
 import math
 import logging
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Any
 
 import numpy as np
 
@@ -97,6 +97,7 @@ class RAGService:
 
     def __init__(self):
         self.documents: List[str] = []
+        self.doc_metadata: List[Dict[str, Any]] = []
         self.doc_embeddings: Optional[np.ndarray] = None
         self.bm25 = None
         self._bi_encoder = None
@@ -158,19 +159,9 @@ class RAGService:
     # Indexing
     # ------------------------------------------------------------------
 
-    def index_documents(self, docs: List[str]) -> None:
+    def index_documents(self, docs: List[str], metadata: Optional[List[Dict[str, Any]]] = None) -> None:
         """
-        Chunk, embed, and index a list of document strings.
-
-        Steps
-        -----
-        1. Chunk each document into overlapping word windows.
-        2. Build a BM25Okapi sparse index over all chunks.
-        3. Encode all chunks with bge-small-en-v1.5 and store as numpy array.
-
-        Parameters
-        ----------
-        docs : list of raw text strings to index
+        Chunk, embed, and index a list of document strings with structured metadata.
         """
         if not docs:
             logger.warning("index_documents called with empty list.")
@@ -178,10 +169,16 @@ class RAGService:
 
         # Chunk all documents
         all_chunks: List[str] = []
-        for doc in docs:
-            all_chunks.extend(self._chunk_text(doc))
+        all_meta: List[Dict[str, Any]] = []
+        for i, doc in enumerate(docs):
+            chunks = self._chunk_text(doc)
+            all_chunks.extend(chunks)
+            base_meta = metadata[i] if metadata and i < len(metadata) else {"source": "ClinicalTrials.gov"}
+            for _ in chunks:
+                all_meta.append(base_meta)
 
         self.documents = all_chunks
+        self.doc_metadata = all_meta
 
         # Build BM25 index
         try:
@@ -317,13 +314,60 @@ class RAGService:
         # ---- Build Results ----
         results: List[Dict] = []
         for idx in top_indices[:top_k]:
+            meta = self.doc_metadata[idx] if idx < len(self.doc_metadata) else {}
             results.append({
                 "text": self.documents[idx],
                 "score": round(fused_dict.get(idx, 0.0), 6),
-                "source": "NCT05502562_corpus",
+                "source": meta.get("source", "ClinicalTrials.gov"),
+                "trial_id": meta.get("trial_id", "NCT05502562"),
+                "section": meta.get("section", "general"),
+                "criterion_id": meta.get("criterion_id"),
             })
 
         return results
+
+    def index_trial(self, trial_data: Dict[str, Any]) -> None:
+        """
+        Dynamically build and index chunked trial documents with structured metadata.
+        """
+        trial_id = trial_data.get("trial_id", "TRIAL")
+        docs: List[str] = []
+        metadata: List[Dict[str, Any]] = []
+
+        # 1. Title & condition overview
+        title = trial_data.get("title", "")
+        cond = trial_data.get("condition", "")
+        phase = trial_data.get("phase", "")
+        summary = trial_data.get("brief_summary", "")
+        overview_text = f"Trial {trial_id} ({phase}): {title}. Investigates {cond}. {summary}"
+        docs.append(overview_text)
+        metadata.append({"trial_id": trial_id, "section": "overview", "source": "ClinicalTrials.gov"})
+
+        # 2. Intervention
+        intervention = trial_data.get("intervention", {})
+        int_text = f"Trial {trial_id} intervention: {intervention.get('name', '')} ({intervention.get('type', '')}). {intervention.get('mechanism', '')}."
+        docs.append(int_text)
+        metadata.append({"trial_id": trial_id, "section": "intervention", "source": "ClinicalTrials.gov"})
+
+        # 3. Structured criteria
+        for crit in trial_data.get("structured_criteria", []):
+            crit_text = f"Trial {trial_id} {crit.get('type', 'criterion')} {crit.get('criterion_id', '')}: {crit.get('description', '')}."
+            docs.append(crit_text)
+            metadata.append({
+                "trial_id": trial_id,
+                "section": "eligibility",
+                "criterion_id": crit.get("criterion_id"),
+                "type": crit.get("type"),
+                "source": "ClinicalTrials.gov"
+            })
+
+        # 4. Outcomes
+        outcomes = trial_data.get("outcomes", {})
+        for primary in outcomes.get("primary", []):
+            docs.append(f"Trial {trial_id} primary endpoint: {primary}.")
+            metadata.append({"trial_id": trial_id, "section": "outcomes", "source": "ClinicalTrials.gov"})
+
+        self.index_documents(docs, metadata)
 
 
 # ---------------------------------------------------------------------------

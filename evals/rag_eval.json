@@ -1,0 +1,82 @@
+[
+  {
+    "eval_id": "RAG-001",
+    "question": "What is the HbA1c eligibility range for PIONEER PLUS trial NCT05502562?",
+    "expected_trial_id": "NCT05502562",
+    "expected_section": "eligibility",
+    "expected_keywords": ["HbA1c", "7.0", "10.5"],
+    "relevant_criterion_id": "INC-002"
+  },
+  {
+    "eval_id": "RAG-002",
+    "question": "What are the exclusion criteria for NCT05502562?",
+    "expected_trial_id": "NCT05502562",
+    "expected_section": "eligibility",
+    "expected_keywords": ["pancreatitis", "pregnancy", "cardiovascular"],
+    "relevant_criterion_id": null
+  },
+  {
+    "eval_id": "RAG-003",
+    "question": "What is the minimum eGFR required for the oral semaglutide trial?",
+    "expected_trial_id": "NCT05502562",
+    "expected_section": "eligibility",
+    "expected_keywords": ["eGFR", "60"],
+    "relevant_criterion_id": "INC-004"
+  },
+  {
+    "eval_id": "RAG-004",
+    "question": "What are the platelet count criteria for the dengue antiviral trial NCT04935801?",
+    "expected_trial_id": "NCT04935801",
+    "expected_section": "eligibility",
+    "expected_keywords": ["platelet", "100000", "thrombocytopenia"],
+    "relevant_criterion_id": "INC-002"
+  },
+  {
+    "eval_id": "RAG-005",
+    "question": "What is the primary endpoint for NCT05502562?",
+    "expected_trial_id": "NCT05502562",
+    "expected_section": "outcomes",
+    "expected_keywords": ["HbA1c", "baseline", "week 40"],
+    "relevant_criterion_id": null
+  },
+  {
+    "eval_id": "RAG-006",
+    "question": "What intervention is used in the dengue trial?",
+    "expected_trial_id": "NCT04935801",
+    "expected_section": "intervention",
+    "expected_keywords": ["DENV-01", "antiviral"],
+    "relevant_criterion_id": null
+  },
+  {
+    "eval_id": "RAG-007",
+    "question": "Can a patient with severe dengue and refractory shock join the dengue trial?",
+    "expected_trial_id": "NCT04935801",
+    "expected_section": "eligibility",
+    "expected_keywords": ["severe dengue", "shock", "exclusion"],
+    "relevant_criterion_id": "EXC-004"
+  },
+  {
+    "eval_id": "RAG-008",
+    "question": "What is the age limit for NCT05502562?",
+    "expected_trial_id": "NCT05502562",
+    "expected_section": "eligibility",
+    "expected_keywords": ["18", "75", "age"],
+    "relevant_criterion_id": "INC-001"
+  },
+  {
+    "eval_id": "RAG-009",
+    "question": "Is pregnancy an exclusion criterion for the oral semaglutide trial?",
+    "expected_trial_id": "NCT05502562",
+    "expected_section": "eligibility",
+    "expected_keywords": ["pregnancy", "breastfeeding", "exclusion"],
+    "relevant_criterion_id": "EXC-001"
+  },
+  {
+    "eval_id": "RAG-010",
+    "question": "What study design does the semaglutide trial use?",
+    "expected_trial_id": "NCT05502562",
+    "expected_section": "overview",
+    "expected_keywords": ["randomized", "double blinded", "parallel"],
+    "relevant_criterion_id": null
+  }
+]

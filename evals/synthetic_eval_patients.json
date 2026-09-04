@@ -1,0 +1,442 @@
+[
+  {
+    "test_id": "TC-001",
+    "description": "Perfect eligible diabetic patient, all values ideal",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-001",
+      "Age": 55,
+      "Gender": "Male",
+      "HbA1c_percent": 8.2,
+      "Fasting_Glucose_mg_dL": 165,
+      "eGFR_mL_min_1_73m2": 82,
+      "Condition": "Type 2 Diabetes Mellitus",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "POTENTIALLY_ELIGIBLE",
+    "expected_failures": 0,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-002",
+    "description": "Exact lower boundary age (18.0) - should pass",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-002",
+      "Age": 18.0,
+      "Gender": "Female",
+      "HbA1c_percent": 7.5,
+      "Fasting_Glucose_mg_dL": 150,
+      "eGFR_mL_min_1_73m2": 95,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "POTENTIALLY_ELIGIBLE",
+    "expected_failures": 0,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-003",
+    "description": "Exact upper boundary age (75.0) - should pass",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-003",
+      "Age": 75.0,
+      "Gender": "Male",
+      "HbA1c_percent": 7.8,
+      "Fasting_Glucose_mg_dL": 180,
+      "eGFR_mL_min_1_73m2": 65,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "POTENTIALLY_ELIGIBLE",
+    "expected_failures": 0,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-004",
+    "description": "Borderline under age (17.9) - fails inclusion",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-004",
+      "Age": 17.9,
+      "Gender": "Male",
+      "HbA1c_percent": 8.0,
+      "Fasting_Glucose_mg_dL": 160,
+      "eGFR_mL_min_1_73m2": 90,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "INELIGIBLE",
+    "expected_failures": 1,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-005",
+    "description": "Borderline over age (75.1) - fails inclusion",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-005",
+      "Age": 75.1,
+      "Gender": "Female",
+      "HbA1c_percent": 8.0,
+      "Fasting_Glucose_mg_dL": 160,
+      "eGFR_mL_min_1_73m2": 70,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "INELIGIBLE",
+    "expected_failures": 1,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-006",
+    "description": "Exact lower boundary HbA1c (7.0%) - should pass",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-006",
+      "Age": 50,
+      "Gender": "Male",
+      "HbA1c_percent": 7.0,
+      "Fasting_Glucose_mg_dL": 140,
+      "eGFR_mL_min_1_73m2": 80,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "POTENTIALLY_ELIGIBLE",
+    "expected_failures": 0,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-007",
+    "description": "Exact upper boundary HbA1c (10.5%) - should pass",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-007",
+      "Age": 50,
+      "Gender": "Female",
+      "HbA1c_percent": 10.5,
+      "Fasting_Glucose_mg_dL": 210,
+      "eGFR_mL_min_1_73m2": 75,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "POTENTIALLY_ELIGIBLE",
+    "expected_failures": 0,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-008",
+    "description": "Borderline under HbA1c (6.9%) - fails inclusion",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-008",
+      "Age": 50,
+      "Gender": "Male",
+      "HbA1c_percent": 6.9,
+      "Fasting_Glucose_mg_dL": 130,
+      "eGFR_mL_min_1_73m2": 85,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "INELIGIBLE",
+    "expected_failures": 1,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-009",
+    "description": "Borderline over HbA1c (10.6%) - fails inclusion",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-009",
+      "Age": 50,
+      "Gender": "Female",
+      "HbA1c_percent": 10.6,
+      "Fasting_Glucose_mg_dL": 240,
+      "eGFR_mL_min_1_73m2": 80,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "INELIGIBLE",
+    "expected_failures": 1,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-010",
+    "description": "Missing age - must conservatively become NEEDS_REVIEW",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-010",
+      "Age": null,
+      "Gender": "Male",
+      "HbA1c_percent": 8.0,
+      "Fasting_Glucose_mg_dL": 160,
+      "eGFR_mL_min_1_73m2": 80,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "NEEDS_REVIEW",
+    "expected_failures": 0,
+    "expected_unknowns": 1
+  },
+  {
+    "test_id": "TC-011",
+    "description": "Missing eGFR (kidney measurement missing) - must conservatively become NEEDS_REVIEW",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-011",
+      "Age": 52,
+      "Gender": "Male",
+      "HbA1c_percent": 8.2,
+      "Fasting_Glucose_mg_dL": 165,
+      "eGFR_mL_min_1_73m2": null,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "NEEDS_REVIEW",
+    "expected_failures": 0,
+    "expected_unknowns": 1
+  },
+  {
+    "test_id": "TC-012",
+    "description": "Missing consent - fails mandatory consent criterion",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-012",
+      "Age": 52,
+      "Gender": "Male",
+      "HbA1c_percent": 8.2,
+      "Fasting_Glucose_mg_dL": 165,
+      "eGFR_mL_min_1_73m2": 78,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "No",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "INELIGIBLE",
+    "expected_failures": 1,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-013",
+    "description": "Negated stroke in free text: 'No history of stroke' - MUST NOT match exclusion",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-013",
+      "Age": 60,
+      "Gender": "Male",
+      "HbA1c_percent": 8.1,
+      "Fasting_Glucose_mg_dL": 170,
+      "eGFR_mL_min_1_73m2": 75,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "Patient denies any history of stroke; mild hypertension"
+    },
+    "expected_status": "POTENTIALLY_ELIGIBLE",
+    "expected_failures": 0,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-014",
+    "description": "Negated pancreatitis: 'Negative for pancreatitis' - MUST NOT match exclusion",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-014",
+      "Age": 58,
+      "Gender": "Female",
+      "HbA1c_percent": 7.9,
+      "Fasting_Glucose_mg_dL": 155,
+      "eGFR_mL_min_1_73m2": 80,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "Negative for pancreatitis; no gallbladder disease"
+    },
+    "expected_status": "POTENTIALLY_ELIGIBLE",
+    "expected_failures": 0,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-015",
+    "description": "Positive pancreatitis history - must fail exclusion",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-015",
+      "Age": 55,
+      "Gender": "Male",
+      "HbA1c_percent": 8.0,
+      "Fasting_Glucose_mg_dL": 160,
+      "eGFR_mL_min_1_73m2": 80,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "Acute pancreatitis episode 2022"
+    },
+    "expected_status": "INELIGIBLE",
+    "expected_failures": 1,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-016",
+    "description": "Positive pregnancy - must fail exclusion",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-016",
+      "Age": 32,
+      "Gender": "Female",
+      "HbA1c_percent": 8.0,
+      "Fasting_Glucose_mg_dL": 160,
+      "eGFR_mL_min_1_73m2": 90,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "Yes",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "INELIGIBLE",
+    "expected_failures": 1,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-017",
+    "description": "Multiple simultaneous exclusions (pregnant + pancreatitis) - INELIGIBLE with 2 failures",
+    "trial_id": "NCT05502562",
+    "patient": {
+      "Patient_ID": "SYN-DM-017",
+      "Age": 34,
+      "Gender": "Female",
+      "HbA1c_percent": 8.5,
+      "Fasting_Glucose_mg_dL": 175,
+      "eGFR_mL_min_1_73m2": 85,
+      "Condition": "Type 2 Diabetes",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "Yes",
+      "Other_Medical_Conditions": "Recurrent pancreatitis"
+    },
+    "expected_status": "INELIGIBLE",
+    "expected_failures": 2,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-018",
+    "description": "Dengue trial: Perfect eligible acute dengue patient",
+    "trial_id": "NCT04935801",
+    "patient": {
+      "Patient_ID": "SYN-DEN-001",
+      "Age": 28,
+      "Gender": "Male",
+      "Platelet_Count": 65000,
+      "Temperature_C": 38.6,
+      "Fever_Duration_Days": 3.0,
+      "NS1_Antigen": "Positive",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "POTENTIALLY_ELIGIBLE",
+    "expected_failures": 0,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-019",
+    "description": "Dengue trial: Normal platelet count (150,000 /uL) - fails thrombocytopenia inclusion",
+    "trial_id": "NCT04935801",
+    "patient": {
+      "Patient_ID": "SYN-DEN-002",
+      "Age": 30,
+      "Gender": "Female",
+      "Platelet_Count": 150000,
+      "Temperature_C": 38.2,
+      "Fever_Duration_Days": 2.0,
+      "NS1_Antigen": "Positive",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "INELIGIBLE",
+    "expected_failures": 1,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-020",
+    "description": "Dengue trial: Late fever duration (6.0 days > 5.0) - fails inclusion",
+    "trial_id": "NCT04935801",
+    "patient": {
+      "Patient_ID": "SYN-DEN-003",
+      "Age": 25,
+      "Gender": "Male",
+      "Platelet_Count": 50000,
+      "Temperature_C": 38.0,
+      "Fever_Duration_Days": 6.0,
+      "NS1_Antigen": "Positive",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "INELIGIBLE",
+    "expected_failures": 1,
+    "expected_unknowns": 0
+  },
+  {
+    "test_id": "TC-021",
+    "description": "Dengue trial: Missing platelet measurement - must become NEEDS_REVIEW",
+    "trial_id": "NCT04935801",
+    "patient": {
+      "Patient_ID": "SYN-DEN-004",
+      "Age": 25,
+      "Gender": "Male",
+      "Platelet_Count": null,
+      "Temperature_C": 38.0,
+      "Fever_Duration_Days": 3.0,
+      "NS1_Antigen": "Positive",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "None"
+    },
+    "expected_status": "NEEDS_REVIEW",
+    "expected_failures": 0,
+    "expected_unknowns": 1
+  },
+  {
+    "test_id": "TC-022",
+    "description": "Dengue trial: Severe dengue with hypotensive shock - fails exclusion",
+    "trial_id": "NCT04935801",
+    "patient": {
+      "Patient_ID": "SYN-DEN-005",
+      "Age": 35,
+      "Gender": "Male",
+      "Platelet_Count": 40000,
+      "Temperature_C": 39.0,
+      "Fever_Duration_Days": 4.0,
+      "NS1_Antigen": "Positive",
+      "Consent_for_Trial": "Yes",
+      "Pregnancy": "No",
+      "Other_Medical_Conditions": "Severe dengue with refractory shock and ICU admission"
+    },
+    "expected_status": "INELIGIBLE",
+    "expected_failures": 1,
+    "expected_unknowns": 0
+  }
+]

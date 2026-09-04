@@ -1,26 +1,48 @@
-version: "3.9"
-
 services:
   backend:
     build:
       context: .
       dockerfile: Dockerfile.backend
-    container_name: clinical_research_backend
+      target: runtime
+    container_name: clinicalai_backend
     ports:
       - "8000:8000"
     volumes:
-      - ./:/app
       - ./models:/app/models
+      - clinicalai_db:/app/data
+    env_file:
+      - .env
     environment:
-      - PYTHONPATH=/app
-    command: uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
+      PYTHONPATH: /app
+      ENVIRONMENT: production
+      DATABASE_URL: sqlite:///./data/clinicalai.db
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+    restart: unless-stopped
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile.frontend
-    container_name: clinical_research_frontend
+      target: runtime
+    container_name: clinicalai_frontend
     ports:
-      - "5173:80"
+      - "5180:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost/health.html"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    restart: unless-stopped
+
+volumes:
+  clinicalai_db:
+    driver: local

@@ -73,7 +73,7 @@ export default function VolunteerDashboard({ disease, onSelectPatient: _onSelect
       ])
       const vData = await vRes.json()
       const sData = await sRes.json()
-      setVolunteers(vData)
+      setVolunteers(Array.isArray(vData) ? vData : (vData?.items || []))
       setStats(sData)
     } catch (err) {
       console.error('Failed to load volunteers:', err)

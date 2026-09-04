@@ -1,0 +1,164 @@
+{
+  "trial_id": "NCT05502562",
+  "title": "PIONEER PLUS: A Phase 3b Trial of Oral Semaglutide in Adults with Type 2 Diabetes",
+  "condition": "Type 2 Diabetes Mellitus",
+  "disease": "Type 2 Diabetes",
+  "phase": "Phase 3b",
+  "status": "COMPLETED",
+  "brief_summary": "Evaluation of higher doses of oral semaglutide (25 mg and 50 mg once daily) compared to 14 mg in patients with type 2 diabetes inadequately controlled with metformin.",
+  "intervention": {
+    "name": "Oral semaglutide (Rybelsus)",
+    "type": "Drug",
+    "mechanism": "GLP-1 receptor agonist",
+    "doses": [
+      "25 mg",
+      "50 mg"
+    ],
+    "frequency": "Once daily"
+  },
+  "locations": [
+    "All India Institute of Medical Sciences, New Delhi",
+    "KEM Hospital, Mumbai"
+  ],
+  "eligibility": {
+    "inclusion": [
+      "Age between 18 and 75 years",
+      "Diagnosed with Type 2 Diabetes Mellitus for >= 180 days",
+      "HbA1c between 7.0% and 10.5% at screening",
+      "Fasting plasma glucose < 270 mg/dL",
+      "eGFR >= 60 mL/min/1.73m2 (adequate renal function)",
+      "Written informed consent provided"
+    ],
+    "exclusion": [
+      "Pregnancy or active lactation",
+      "Type 1 Diabetes Mellitus",
+      "History of acute or chronic pancreatitis",
+      "Recent cardiovascular disease, myocardial infarction, or stroke in past 180 days"
+    ]
+  },
+  "structured_criteria": [
+    {
+      "criterion_id": "INC-001",
+      "type": "inclusion",
+      "field": "age",
+      "operator": "between",
+      "value": [
+        18,
+        75
+      ],
+      "unit": "years",
+      "description": "Age between 18 and 75 years",
+      "required": true
+    },
+    {
+      "criterion_id": "INC-002",
+      "type": "inclusion",
+      "field": "hba1c",
+      "operator": "between",
+      "value": [
+        7.0,
+        10.5
+      ],
+      "unit": "%",
+      "description": "HbA1c between 7.0% and 10.5% at screening",
+      "required": true
+    },
+    {
+      "criterion_id": "INC-003",
+      "type": "inclusion",
+      "field": "fasting_glucose",
+      "operator": "less_than",
+      "value": 270.0,
+      "unit": "mg/dL",
+      "description": "Fasting plasma glucose < 270 mg/dL",
+      "required": true
+    },
+    {
+      "criterion_id": "INC-004",
+      "type": "inclusion",
+      "field": "egfr",
+      "operator": "greater_than_or_equal",
+      "value": 60.0,
+      "unit": "mL/min/1.73m2",
+      "description": "eGFR >= 60 mL/min/1.73m2 (adequate renal function)",
+      "required": true
+    },
+    {
+      "criterion_id": "INC-005",
+      "type": "inclusion",
+      "field": "consent",
+      "operator": "is_true",
+      "value": true,
+      "description": "Written informed consent provided",
+      "required": true
+    },
+    {
+      "criterion_id": "INC-006",
+      "type": "inclusion",
+      "field": "has_type_2_diabetes",
+      "operator": "is_true",
+      "value": true,
+      "description": "Diagnosed with Type 2 Diabetes Mellitus",
+      "required": true
+    },
+    {
+      "criterion_id": "EXC-001",
+      "type": "exclusion",
+      "field": "pregnant",
+      "operator": "is_true",
+      "value": true,
+      "description": "Pregnancy or active breastfeeding",
+      "required": true
+    },
+    {
+      "criterion_id": "EXC-002",
+      "type": "exclusion",
+      "field": "history_of_pancreatitis",
+      "operator": "is_true",
+      "value": true,
+      "description": "History of acute or chronic pancreatitis",
+      "required": true
+    },
+    {
+      "criterion_id": "EXC-003",
+      "type": "exclusion",
+      "field": "cardiovascular_disease",
+      "operator": "is_true",
+      "value": true,
+      "description": "Recent cardiovascular disease, heart failure, or stroke in past 180 days",
+      "required": true
+    },
+    {
+      "criterion_id": "EXC-004",
+      "type": "exclusion",
+      "field": "has_type_1_diabetes",
+      "operator": "is_true",
+      "value": true,
+      "description": "Type 1 Diabetes Mellitus diagnosis",
+      "required": true
+    }
+  ],
+  "outcomes": {
+    "primary": [
+      "Change in HbA1c from baseline to week 40"
+    ],
+    "secondary": [
+      "Change in body weight from baseline to week 40",
+      "Change in fasting plasma glucose from baseline to week 40",
+      "Proportion of patients achieving HbA1c < 7.0%"
+    ]
+  },
+  "study_design": {
+    "allocation": "Randomized",
+    "intervention_model": "Parallel Assignment",
+    "primary_purpose": "Treatment",
+    "masking": "Double Blinded",
+    "enrollment": 2000
+  },
+  "timeframes": [
+    "Baseline",
+    "Week 12",
+    "Week 24",
+    "Week 40"
+  ]
+}

@@ -1,0 +1,143 @@
+{
+  "trial_id": "NCT04935801",
+  "title": "Phase 2 Evaluation of DENV-01 Antiviral Formulation in Acute Dengue and Thrombocytopenia",
+  "condition": "Dengue Fever",
+  "disease": "Dengue",
+  "phase": "Phase 2",
+  "status": "COMPLETED",
+  "brief_summary": "Longitudinal evaluation of DENV-01 oral formulation vs standard supportive care for acceleration of platelet recovery and viral clearance in acute dengue.",
+  "intervention": {
+    "name": "DENV-01 Antiviral Formulation",
+    "type": "Drug",
+    "mechanism": "Viral Entry & NS1-Mediated Endothelial Permeability Inhibitor",
+    "doses": [
+      "300 mg",
+      "600 mg"
+    ],
+    "frequency": "Twice daily for 7 days"
+  },
+  "locations": [
+    "Siriraj Hospital Clinical Research Centre, Bangkok",
+    "National Institute of Virology, Pune"
+  ],
+  "eligibility": {
+    "inclusion": [
+      "Age between 18 and 65 years",
+      "Confirmed acute Dengue virus infection (NS1 positive or IgM positive)",
+      "Fever onset <= 5 days prior to screening",
+      "Platelet count < 100,000 /uL (thrombocytopenia)",
+      "Written informed consent provided"
+    ],
+    "exclusion": [
+      "Severe dengue with refractory hypotensive shock or internal hemorrhage",
+      "Severe hepatic failure (ALT or AST > 5x ULN)",
+      "Pregnancy or active lactation"
+    ]
+  },
+  "structured_criteria": [
+    {
+      "criterion_id": "INC-001",
+      "type": "inclusion",
+      "field": "age",
+      "operator": "between",
+      "value": [
+        18,
+        65
+      ],
+      "unit": "years",
+      "description": "Age between 18 and 65 years",
+      "required": true
+    },
+    {
+      "criterion_id": "INC-002",
+      "type": "inclusion",
+      "field": "has_dengue_infection",
+      "operator": "is_true",
+      "value": true,
+      "description": "Confirmed acute Dengue virus infection (NS1 positive or IgM positive)",
+      "required": true
+    },
+    {
+      "criterion_id": "INC-003",
+      "type": "inclusion",
+      "field": "fever_duration_days",
+      "operator": "less_than_or_equal",
+      "value": 5.0,
+      "unit": "days",
+      "description": "Fever duration <= 5 days prior to screening",
+      "required": true
+    },
+    {
+      "criterion_id": "INC-004",
+      "type": "inclusion",
+      "field": "platelet_count",
+      "operator": "less_than",
+      "value": 100000.0,
+      "unit": "/uL",
+      "description": "Baseline platelet count < 100,000 /uL (thrombocytopenia)",
+      "required": true
+    },
+    {
+      "criterion_id": "INC-005",
+      "type": "inclusion",
+      "field": "consent",
+      "operator": "is_true",
+      "value": true,
+      "description": "Written informed consent provided",
+      "required": true
+    },
+    {
+      "criterion_id": "EXC-001",
+      "type": "exclusion",
+      "field": "severe_dengue_or_shock",
+      "operator": "is_true",
+      "value": true,
+      "description": "Severe dengue, refractory shock, or severe haemorrhage",
+      "required": true
+    },
+    {
+      "criterion_id": "EXC-002",
+      "type": "exclusion",
+      "field": "hepatic_failure",
+      "operator": "is_true",
+      "value": true,
+      "description": "Severe hepatic failure or ALT/AST > 5x ULN",
+      "required": true
+    },
+    {
+      "criterion_id": "EXC-003",
+      "type": "exclusion",
+      "field": "pregnant",
+      "operator": "is_true",
+      "value": true,
+      "description": "Pregnancy or active lactation",
+      "required": true
+    }
+  ],
+  "outcomes": {
+    "primary": [
+      "Time to platelet count recovery (>= 100,000 /uL) within 7 days"
+    ],
+    "secondary": [
+      "Proportion of participants achieving platelet count >= 100,000 /uL by Day 5",
+      "Time to complete fever defervescence (< 37.5\u00b0C sustained >= 48h)",
+      "Clearance of serum NS1 antigen by Day 5"
+    ]
+  },
+  "study_design": {
+    "allocation": "Randomized",
+    "intervention_model": "Parallel Assignment",
+    "primary_purpose": "Treatment",
+    "masking": "Double Blinded",
+    "enrollment": 180
+  },
+  "timeframes": [
+    "Day 1",
+    "Day 2",
+    "Day 3",
+    "Day 4",
+    "Day 5",
+    "Day 6",
+    "Day 7"
+  ]
+}

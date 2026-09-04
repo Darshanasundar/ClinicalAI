@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import VolunteerDashboard from './components/VolunteerDashboard'
-import PatientMatchingView from './components/PatientMatchingView'
+import PatientMatchingView, { TrialSummary } from './components/PatientMatchingView'
 import EligibilityReviewView from './components/EligibilityReviewView'
 import EnrollmentView from './components/EnrollmentView'
 import TrialManagementView from './components/TrialManagementView'
@@ -32,13 +32,48 @@ interface StepNav {
   stepNum?: number
 }
 
+function EmptyTrialExecutionState({ stageName, onGoToExecution }: { stageName: string; onGoToExecution: () => void }) {
+  return (
+    <div style={{
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: '52vh',
+      padding: '3rem 2rem',
+      textAlign: 'center'
+    }}>
+      <div style={{ fontSize: '2.5rem', marginBottom: '1rem', opacity: 0.35 }}>
+        📋
+      </div>
+      <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-secondary, #475569)', marginBottom: '0.4rem' }}>
+        No {stageName} Data Available
+      </h2>
+      <p style={{ fontSize: '0.92rem', color: 'var(--text-muted, #94a3b8)', maxWidth: '440px', lineHeight: 1.6, marginBottom: '1.5rem' }}>
+        The clinical trial is not running or trial execution has not completed yet. Once trial execution is completed, {stageName.toLowerCase()} and related findings will appear automatically.
+      </p>
+      <button
+        className="btn btn-primary"
+        onClick={onGoToExecution}
+        style={{ fontWeight: 600, padding: '0.65rem 1.25rem' }}
+      >
+        Go to Trial Execution →
+      </button>
+    </div>
+  )
+}
+
 export default function App() {
   const [currentStage, setCurrentStage] = useState<WorkflowStage>('volunteers')
-  const [selectedDisease, setSelectedDisease] = useState<string>('type2_diabetes')
+  const [availableTrials, setAvailableTrials] = useState<TrialSummary[]>([])
   const [selectedTrialId, setSelectedTrialId] = useState<string>('NCT05502562')
+  const [selectedDisease, setSelectedDisease] = useState<string>('Type 2 Diabetes')
   const [matchedCandidates, setMatchedCandidates] = useState<any[]>([])
   const [approvedPatientIds, setApprovedPatientIds] = useState<string[]>([])
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null)
+
+  // Track which trials have completed trial execution in this session
+  const [trialExecutionCompleted, setTrialExecutionCompleted] = useState<Record<string, boolean>>({})
 
   // Track execution history records (saved in state + localStorage)
   const [executionHistory, setExecutionHistory] = useState<HistoricalRecord[]>(() => {
@@ -50,6 +85,52 @@ export default function App() {
     }
   })
 
+  // Load active trials dynamically from backend registry
+  useEffect(() => {
+    fetch('/api/trials')
+      .then(res => res.json())
+      .then((trials: TrialSummary[]) => {
+        if (trials && trials.length > 0) {
+          setAvailableTrials(trials)
+          const currentExists = trials.some(t => t.trial_id === selectedTrialId)
+          if (!currentExists) {
+            setSelectedTrialId(trials[0].trial_id)
+            setSelectedDisease(trials[0].disease || trials[0].condition)
+          } else {
+            const cur = trials.find(t => t.trial_id === selectedTrialId)
+            if (cur) setSelectedDisease(cur.disease || cur.condition)
+          }
+        }
+      })
+      .catch(() => {
+        // Fallback to offline defaults
+        setAvailableTrials([
+          {
+            trial_id: 'NCT05502562',
+            title: 'PIONEER PLUS Oral Semaglutide',
+            condition: 'Type 2 Diabetes Mellitus',
+            disease: 'Type 2 Diabetes',
+            phase: 'Phase 3b',
+            status: 'COMPLETED',
+            intervention: 'Oral Semaglutide',
+            criteria_count: 10,
+            enrollment_target: 2000
+          },
+          {
+            trial_id: 'NCT04935801',
+            title: 'DENV-01 Antiviral Formulation in Acute Dengue',
+            condition: 'Dengue Fever',
+            disease: 'Dengue',
+            phase: 'Phase 2',
+            status: 'COMPLETED',
+            intervention: 'DENV-01 Antiviral',
+            criteria_count: 8,
+            enrollment_target: 180
+          }
+        ])
+      })
+  }, [])
+
   useEffect(() => {
     try {
       localStorage.setItem('clinical_ai_trial_history', JSON.stringify(executionHistory))
@@ -58,10 +139,19 @@ export default function App() {
     }
   }, [executionHistory])
 
-  const handleDiseaseChange = (d: string) => {
-    setSelectedDisease(d)
-    const newTrialId = d.toLowerCase().includes('dengue') ? 'NCT04935801' : 'NCT05502562'
-    setSelectedTrialId(newTrialId)
+  const handleTrialChange = (tId: string) => {
+    setSelectedTrialId(tId)
+    const t = availableTrials.find(x => x.trial_id === tId)
+    if (t) {
+      setSelectedDisease(t.disease || t.condition)
+    }
+  }
+
+  const handleResetTrial = () => {
+    setTrialExecutionCompleted(prev => ({ ...prev, [selectedTrialId]: false }))
+    setApprovedPatientIds([])
+    setMatchedCandidates([])
+    setCurrentStage('volunteers')
   }
 
   const handleExecutionComplete = () => {
@@ -96,17 +186,25 @@ export default function App() {
     }
 
     setExecutionHistory(prev => {
-      // Avoid duplicate consecutive entries with identical timestamp
       const filtered = prev.filter(p => !(p.trial_id === newRecord.trial_id && p.completed_at === newRecord.completed_at))
       return [newRecord, ...filtered]
     })
 
+    // Mark trial execution as completed for this trial protocol
+    setTrialExecutionCompleted(prev => ({
+      ...prev,
+      [selectedTrialId]: true
+    }))
+
     setCurrentStage('endpoints')
   }
 
+  // Once trial execution is completed, all analysis pages (endpoints, outcome, reports, ml_research) show at a time
+  const isExecutionOver = Boolean(trialExecutionCompleted[selectedTrialId])
+
   const workflowSteps: StepNav[] = [
     { id: 'volunteers', label: 'Volunteer Dashboard', icon: '👥', stepNum: 1 },
-    { id: 'matching', label: 'Patient Matching', icon: '🎯', stepNum: 2 },
+    { id: 'matching', label: 'Trial Matching', icon: '🎯', stepNum: 2 },
     { id: 'review', label: 'Eligibility Review', icon: '📋', stepNum: 3 },
     { id: 'enrollment', label: 'Enrollment', icon: '✍️', stepNum: 4 },
     { id: 'execution', label: 'Trial Execution', icon: '⏱️', stepNum: 5 },
@@ -171,11 +269,23 @@ export default function App() {
             <div className="trial-context-label">Active Protocol</div>
             <div className="trial-context-id">{selectedTrialId}</div>
             <div className="trial-context-condition">
-              {selectedDisease.toLowerCase().includes('dengue') ? 'Dengue Antiviral DENV-01' : 'T2D Oral Semaglutide'}
+              {availableTrials.find(t => t.trial_id === selectedTrialId)?.condition || selectedDisease}
             </div>
-            <div style={{ marginTop: '0.4rem', fontSize: '0.72rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-              <span style={{ color: '#059669' }}>●</span>
-              <span style={{ color: 'var(--text-secondary)' }}>Protocol Active</span>
+            <div style={{ marginTop: '0.45rem', fontSize: '0.72rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <span style={{ color: isExecutionOver ? '#059669' : '#F59E0B' }}>●</span>
+                <span style={{ color: 'var(--text-secondary)' }}>
+                  {isExecutionOver ? 'Trial Executed' : 'Protocol Active'}
+                </span>
+              </div>
+              <button
+                className="btn btn-sm btn-secondary"
+                onClick={handleResetTrial}
+                style={{ fontSize: '0.68rem', padding: '0.15rem 0.45rem', borderRadius: '4px' }}
+                title="Reset session state for this protocol"
+              >
+                ↺ Reset
+              </button>
             </div>
           </div>
         </div>
@@ -196,14 +306,18 @@ export default function App() {
 
           <div className="header-right">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Disease Study:</span>
+              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Clinical Protocol:</span>
               <select
                 className="disease-selector"
-                value={selectedDisease}
-                onChange={e => handleDiseaseChange(e.target.value)}
+                value={selectedTrialId}
+                onChange={e => handleTrialChange(e.target.value)}
+                style={{ maxWidth: '280px' }}
               >
-                <option value="type2_diabetes">Type 2 Diabetes (NCT05502562)</option>
-                <option value="dengue">Dengue Fever (NCT04935801)</option>
+                {availableTrials.map(t => (
+                  <option key={t.trial_id} value={t.trial_id}>
+                    {t.trial_id} ({t.condition})
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -218,7 +332,7 @@ export default function App() {
         <main className="page-body">
           {currentStage === 'volunteers' && (
             <VolunteerDashboard
-              disease={selectedDisease}
+              disease={selectedDisease.toLowerCase().includes('dengue') ? 'dengue' : 'type2_diabetes'}
               onSelectPatient={pid => {
                 setSelectedPatientId(pid)
                 setCurrentStage('reports')
@@ -229,13 +343,16 @@ export default function App() {
 
           {currentStage === 'matching' && (
             <PatientMatchingView
-              disease={selectedDisease}
-              onDiseaseChange={handleDiseaseChange}
+              selectedTrialId={selectedTrialId}
+              onTrialSelect={(tId, disease) => {
+                setSelectedTrialId(tId)
+                setSelectedDisease(disease)
+              }}
               onMatchingComplete={(candidates, tId) => {
                 setMatchedCandidates(candidates)
                 setSelectedTrialId(tId)
-                setCurrentStage('review')
               }}
+              onProceedToReview={() => setCurrentStage('review')}
             />
           )}
 
@@ -247,6 +364,7 @@ export default function App() {
                 setApprovedPatientIds(approvedIds)
                 setCurrentStage('enrollment')
               }}
+              onNavigateToMatching={() => setCurrentStage('matching')}
             />
           )}
 
@@ -270,35 +388,67 @@ export default function App() {
             />
           )}
 
+          {/* Endpoint Analysis, Outcome, Reports, and ML & Research appear at a time once trial execution is over */}
           {currentStage === 'endpoints' && (
-            <EndpointAnalysisView
-              trialId={selectedTrialId}
-              onProceedToOutcome={() => setCurrentStage('outcome')}
-            />
+            !isExecutionOver ? (
+              <EmptyTrialExecutionState
+                stageName="Endpoint Analysis"
+                onGoToExecution={() => setCurrentStage('execution')}
+              />
+            ) : (
+              <EndpointAnalysisView
+                trialId={selectedTrialId}
+                disease={selectedDisease}
+                onProceedToOutcome={() => setCurrentStage('outcome')}
+              />
+            )
           )}
 
           {currentStage === 'outcome' && (
-            <TrialOutcomeView
-              trialId={selectedTrialId}
-              onProceedToReports={() => setCurrentStage('reports')}
-            />
+            !isExecutionOver ? (
+              <EmptyTrialExecutionState
+                stageName="Trial Outcome"
+                onGoToExecution={() => setCurrentStage('execution')}
+              />
+            ) : (
+              <TrialOutcomeView
+                trialId={selectedTrialId}
+                disease={selectedDisease}
+                onProceedToReports={() => setCurrentStage('reports')}
+              />
+            )
           )}
 
           {currentStage === 'reports' && (
-            <ReportsView
-              trialId={selectedTrialId}
-              disease={selectedDisease}
-              selectedPatientId={selectedPatientId}
-              onSelectPatient={pid => setSelectedPatientId(pid)}
-            />
+            !isExecutionOver ? (
+              <EmptyTrialExecutionState
+                stageName="Clinical Study Reports"
+                onGoToExecution={() => setCurrentStage('execution')}
+              />
+            ) : (
+              <ReportsView
+                trialId={selectedTrialId}
+                disease={selectedDisease}
+                selectedPatientId={selectedPatientId}
+                onSelectPatient={pid => setSelectedPatientId(pid)}
+                onProceedToML={() => setCurrentStage('ml_research')}
+              />
+            )
           )}
 
           {currentStage === 'ml_research' && (
-            <MLResearchView
-              patientId={selectedPatientId}
-              trialId={selectedTrialId}
-              disease={selectedDisease}
-            />
+            !isExecutionOver ? (
+              <EmptyTrialExecutionState
+                stageName="ML & Research"
+                onGoToExecution={() => setCurrentStage('execution')}
+              />
+            ) : (
+              <MLResearchView
+                patientId={selectedPatientId}
+                trialId={selectedTrialId}
+                disease={selectedDisease}
+              />
+            )
           )}
 
           {currentStage === 'history' && (

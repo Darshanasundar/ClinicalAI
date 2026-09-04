@@ -114,8 +114,8 @@ class MLService:
             "admission_type_id":         [1.0],   # Emergency = 1 (reasonable default)
             "discharge_disposition_id":  [1.0],   # Discharged home = 1
             "admission_source_id":       [7.0],   # Emergency Room = 7
-            # Categorical
-            "race":           ["Caucasian"],
+            # Categorical - no demographic assumptions
+            "race":           [str(patient.get("Race") or patient.get("race") or "?")],
             "gender":         [gender],
             "age":            [age_bin],
             "A1Cresult":      [a1c_result],
@@ -150,11 +150,13 @@ class MLService:
         pred   = int(self.model.predict(X_proc)[0])
 
         return {
+            "analytics_type": "Experimental Clinical Outcome Analytics (30-Day Readmission Risk)",
             "model_name":  self.metadata["best_model"],
             "prediction":  pred,
             "probability": round(prob, 4),
+            "disclaimer": "This analytical risk score estimates post-acute hospital readmission risk and does NOT evaluate clinical trial eligibility.",
             "explanation_estimate": (
-                "The ML model provides an analytical estimate of 30-day readmission risk "
-                "based on the patient's clinical and medication profile."
+                "The ML model provides an experimental analytical estimate of 30-day readmission risk "
+                "based on the patient's clinical and medication profile. It does not determine trial eligibility."
             ),
         }

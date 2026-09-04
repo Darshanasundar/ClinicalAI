@@ -1,0 +1,110 @@
+{
+  "trial_id": "NCT03552718",
+  "title": "PIONEER 1: Efficacy and Safety of Oral Semaglutide Monotherapy in Patients with Type 2 Diabetes",
+  "condition": "Type 2 Diabetes Mellitus",
+  "disease": "Type 2 Diabetes",
+  "phase": "Phase 3a",
+  "status": "COMPLETED",
+  "brief_summary": "Monotherapy evaluation of oral semaglutide 3mg, 7mg, and 14mg vs placebo in diet-treated patients with type 2 diabetes.",
+  "intervention": {
+    "name": "Oral Semaglutide 3mg, 7mg, 14mg",
+    "type": "Drug",
+    "mechanism": "GLP-1 receptor agonist",
+    "doses": [
+      "3 mg",
+      "7 mg",
+      "14 mg"
+    ],
+    "frequency": "Once daily"
+  },
+  "locations": [
+    "Global Multi-Center Sites"
+  ],
+  "eligibility": {
+    "inclusion": [
+      "Age between 18 and 80 years",
+      "Diagnosed Type 2 Diabetes managed with diet and exercise",
+      "HbA1c between 7.0% and 9.5%",
+      "Written informed consent provided"
+    ],
+    "exclusion": [
+      "Pregnancy or active lactation",
+      "History of pancreatitis",
+      "Estimated GFR < 30 mL/min/1.73m2"
+    ]
+  },
+  "structured_criteria": [
+    {
+      "criterion_id": "INC-001",
+      "type": "inclusion",
+      "field": "age",
+      "operator": "between",
+      "value": [
+        18,
+        80
+      ],
+      "unit": "years",
+      "description": "Age between 18 and 80 years",
+      "required": true
+    },
+    {
+      "criterion_id": "INC-002",
+      "type": "inclusion",
+      "field": "hba1c",
+      "operator": "between",
+      "value": [
+        7.0,
+        9.5
+      ],
+      "unit": "%",
+      "description": "HbA1c between 7.0% and 9.5%",
+      "required": true
+    },
+    {
+      "criterion_id": "INC-003",
+      "type": "inclusion",
+      "field": "consent",
+      "operator": "is_true",
+      "value": true,
+      "description": "Written informed consent provided",
+      "required": true
+    },
+    {
+      "criterion_id": "EXC-001",
+      "type": "exclusion",
+      "field": "pregnant",
+      "operator": "is_true",
+      "value": true,
+      "description": "Pregnancy or active lactation",
+      "required": true
+    },
+    {
+      "criterion_id": "EXC-002",
+      "type": "exclusion",
+      "field": "history_of_pancreatitis",
+      "operator": "is_true",
+      "value": true,
+      "description": "History of acute or chronic pancreatitis",
+      "required": true
+    }
+  ],
+  "outcomes": {
+    "primary": [
+      "Mean HbA1c change from baseline at week 26"
+    ],
+    "secondary": [
+      "Body weight change from baseline at week 26"
+    ]
+  },
+  "study_design": {
+    "allocation": "Randomized",
+    "intervention_model": "Parallel Assignment",
+    "primary_purpose": "Treatment",
+    "enrollment": 703
+  },
+  "timeframes": [
+    "Baseline",
+    "Week 12",
+    "Week 26"
+  ]
+}

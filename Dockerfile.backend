@@ -1,9 +1,54 @@
-FROM python:3.11-slim
+# ============================================================
+# Dockerfile.backend — Multi-stage production build
+# ============================================================
+# Stage 1: Builder — install all Python dependencies
+FROM python:3.11-slim AS builder
+
+WORKDIR /build
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+
+# ============================================================
+# Stage 2: Runtime — minimal image without build tools
+FROM python:3.11-slim AS runtime
+
+# Security: create non-root user
+RUN groupadd --gid 1000 appuser \
+    && useradd --uid 1000 --gid appuser --shell /bin/bash --create-home appuser
 
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-COPY . .
+
+# Copy installed dependencies from builder stage
+COPY --from=builder /install /usr/local
+
+# Copy application source
+COPY --chown=appuser:appuser backend/ ./backend/
+COPY --chown=appuser:appuser models/ ./models/
+COPY --chown=appuser:appuser synthetic_type2_diabetes_trial_volunteers_400.csv .
+COPY --chown=appuser:appuser synthetic_dengue_trial_volunteers_200.csv .
+
+# Set environment defaults (override via docker-compose or .env)
+ENV PYTHONPATH=/app \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    ENVIRONMENT=production \
+    PORT=8000
+
+# Drop to non-root user
+USER appuser
 
 EXPOSE 8000
-CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+# Health check — uses the /health liveness endpoint
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" || exit 1
+
+CMD ["uvicorn", "backend.app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

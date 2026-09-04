@@ -1,29 +1,24 @@
 import { useState } from 'react'
-
-interface MatchCandidate {
-  patient_id: string
-  disease: string
-  eligibility_status: string
-  match_score: number
-  passed: number
-  failed: number
-  unknown: number
-  reasons: string[]
-  criteria_detail: Array<{ criterion: string; type: string; status: string; patient_value: any }>
-  demographics: { age: number; gender: string; location: string }
-  clinical_metrics: Record<string, any>
-}
+import ConfirmDialog from './ConfirmDialog'
+import type { MatchCandidate } from '../types/matching'
 
 interface Props {
   candidates: MatchCandidate[]
   trialId: string
   onProceedToEnrollment: (approvedPatientIds: string[]) => void
+  onNavigateToMatching?: () => void
 }
 
-export default function EligibilityReviewView({ candidates, trialId, onProceedToEnrollment }: Props) {
+export default function EligibilityReviewView({
+  candidates,
+  trialId,
+  onProceedToEnrollment,
+  onNavigateToMatching
+}: Props) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [reviewDecisions, setReviewDecisions] = useState<Record<string, 'APPROVED' | 'REJECTED'>>({})
   const [selectedForDetail, setSelectedForDetail] = useState<MatchCandidate | null>(null)
+  const [showEnrollConfirm, setShowEnrollConfirm] = useState(false)
 
   const isDengue = trialId.includes('4935801')
 
@@ -83,7 +78,8 @@ export default function EligibilityReviewView({ candidates, trialId, onProceedTo
           <button
             className="btn btn-primary"
             disabled={approvedList.length === 0}
-            onClick={() => onProceedToEnrollment(approvedList)}
+            onClick={() => setShowEnrollConfirm(true)}
+            aria-label={`Enroll ${approvedList.length} approved candidates`}
           >
             Enroll Approved Candidates ({approvedList.length}) →
           </button>
@@ -135,8 +131,19 @@ export default function EligibilityReviewView({ candidates, trialId, onProceedTo
         </div>
 
         {candidates.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
-            No matching candidates loaded. Please run Patient Matching in Stage 2 first.
+          <div style={{ textAlign: 'center', padding: '3.5rem 2rem', color: 'var(--text-muted)' }}>
+            <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>🎯</div>
+            <div style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--primary-navy)', marginBottom: '0.5rem' }}>
+              No Matched Candidates Loaded
+            </div>
+            <p style={{ maxWidth: '480px', margin: '0 auto 1.5rem', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+              Run the deterministic patient-trial matching engine in Stage 2 to populate candidate compatibility scores and audit criteria.
+            </p>
+            {onNavigateToMatching && (
+              <button className="btn btn-primary" onClick={onNavigateToMatching}>
+                Go to Trial Matching (Stage 2) →
+              </button>
+            )}
           </div>
         ) : (
           <div className="table-container">
@@ -181,11 +188,14 @@ export default function EligibilityReviewView({ candidates, trialId, onProceedTo
                       <td style={{ fontWeight: 700, fontFamily: 'var(--font-mono)' }}>{c.patient_id}</td>
                       <td>
                         <span style={{ fontWeight: 800, fontSize: '0.95rem', color: 'var(--accent-blue)' }}>
-                          {c.match_score.toFixed(1)}%
+                          {c.match_score.toFixed(1)}
                         </span>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>/100</span>
                       </td>
                       <td>
-                        <span className={`badge ${badgeClass}`}>{elig}</span>
+                        <span className={`badge ${badgeClass}`}>
+                          {isElig ? 'Potentially Eligible' : isReview ? 'Needs Review' : 'Ineligible'}
+                        </span>
                       </td>
                       <td>
                         <span style={{ color: 'var(--green)', fontWeight: 700 }}>✓ {c.passed}</span> /
@@ -195,13 +205,13 @@ export default function EligibilityReviewView({ candidates, trialId, onProceedTo
                       <td style={{ fontSize: '0.78rem' }}>
                         {isDengue ? (
                           <div>
-                            <div>Plt: <strong>{(c.clinical_metrics.platelets || 0).toLocaleString()}</strong> /uL</div>
-                            <div>Temp: {c.clinical_metrics.temperature}°C</div>
+                            <div>Plt: <strong>{Number(c.clinical_metrics.platelets || 0).toLocaleString()}</strong> /uL</div>
+                            <div>Temp: {String(c.clinical_metrics.temperature ?? 'N/A')}°C</div>
                           </div>
                         ) : (
                           <div>
-                            <div>HbA1c: <strong>{c.clinical_metrics.hba1c}%</strong></div>
-                            <div>FPG: {c.clinical_metrics.fasting_glucose} mg/dL</div>
+                            <div>HbA1c: <strong>{String(c.clinical_metrics.hba1c ?? 'N/A')}%</strong></div>
+                            <div>FPG: {String(c.clinical_metrics.fasting_glucose ?? 'N/A')} mg/dL</div>
                           </div>
                         )}
                       </td>
@@ -248,9 +258,9 @@ export default function EligibilityReviewView({ candidates, trialId, onProceedTo
             </div>
             <div style={{ marginBottom: '1.25rem' }}>
               <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1rem' }}>
-                <span className="badge badge-blue">Match Score: {selectedForDetail.match_score.toFixed(1)}%</span>
-                <span className={`badge ${selectedForDetail.eligibility_status === 'POTENTIALLY_ELIGIBLE' ? 'badge-green' : 'badge-amber'}`}>
-                  {selectedForDetail.eligibility_status}
+                <span className="badge badge-blue">Compatibility Score: {selectedForDetail.match_score.toFixed(1)} / 100</span>
+                <span className={`badge ${selectedForDetail.eligibility_status === 'POTENTIALLY_ELIGIBLE' ? 'badge-green' : selectedForDetail.eligibility_status === 'NEEDS_REVIEW' ? 'badge-amber' : 'badge-red'}`}>
+                  {selectedForDetail.eligibility_status === 'POTENTIALLY_ELIGIBLE' ? 'Potentially Eligible' : selectedForDetail.eligibility_status === 'NEEDS_REVIEW' ? 'Needs Review' : 'Ineligible'}
                 </span>
                 <span>Demographics: {selectedForDetail.demographics.age} yrs, {selectedForDetail.demographics.gender} ({selectedForDetail.demographics.location})</span>
               </div>
@@ -269,16 +279,16 @@ export default function EligibilityReviewView({ candidates, trialId, onProceedTo
                     </tr>
                   </thead>
                   <tbody>
-                    {selectedForDetail.criteria_detail.map((crit, idx) => (
+                    {selectedForDetail.criteria_detail.map((crit: any, idx) => (
                       <tr key={idx}>
-                        <td style={{ fontSize: '0.8rem' }}>{crit.criterion}</td>
+                        <td style={{ fontSize: '0.8rem' }}>{crit.description || crit.criterion || crit.source_text}</td>
                         <td style={{ textTransform: 'capitalize', fontSize: '0.78rem' }}>{crit.type}</td>
                         <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
                           {typeof crit.patient_value === 'object' ? JSON.stringify(crit.patient_value) : String(crit.patient_value ?? 'N/A')}
                         </td>
                         <td>
                           <span className={`badge ${crit.status === 'PASS' ? 'badge-green' : crit.status === 'FAIL' ? 'badge-red' : 'badge-amber'}`}>
-                            {crit.status}
+                            {crit.status === 'PASS' ? '✓ PASS' : crit.status === 'FAIL' ? '✗ FAIL' : '? UNKNOWN'}
                           </span>
                         </td>
                       </tr>
@@ -311,6 +321,21 @@ export default function EligibilityReviewView({ candidates, trialId, onProceedTo
           </div>
         </div>
       )}
+
+      {/* Enrollment confirmation dialog */}
+      <ConfirmDialog
+        isOpen={showEnrollConfirm}
+        title="Confirm Patient Enrollment"
+        message={`You are about to enroll ${approvedList.length} approved candidate(s) into trial ${trialId}. This action requires investigator confirmation. Continue?`}
+        confirmLabel="Confirm Enrollment"
+        cancelLabel="Cancel"
+        variant="warning"
+        onConfirm={() => {
+          setShowEnrollConfirm(false)
+          onProceedToEnrollment(approvedList)
+        }}
+        onCancel={() => setShowEnrollConfirm(false)}
+      />
     </div>
   )
 }

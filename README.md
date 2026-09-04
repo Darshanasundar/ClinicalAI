@@ -26,55 +26,56 @@
 
 | Feature | Description |
 |---|---|
-| 🔍 **Smart Patient Matching** | Hybrid RAG engine — dense embeddings + BM25 lexical search + cross-encoder reranking |
-| 📋 **Clinical Trial Execution** | Protocol-driven day-by-day trial management with sequential day gating |
-| 📊 **Endpoint Analysis** | Primary & secondary endpoint tracking with cohort-level KPI dashboards |
-| 🤖 **ML Outcome Adjudication** | Gradient Boosting + Random Forest ensemble with SHAP interpretability |
-| 📄 **Context-Aware PDF Export** | Full Study Report *or* Individual Patient Dossier — each exports only what you're viewing |
-| 🧪 **ICH-E3 Compliance** | Formal research paper layout: abstract, methods, results, discussion, references |
+| 🎯 **Deterministic Eligibility Engine** | Evaluates canonical structured criteria with strict `PASS` / `FAIL` / `UNKNOWN` logic and negation-aware normalization. |
+| 📊 **Rule Compatibility Scoring** | Transparent compatibility scoring reflecting criterion fulfillment without claiming false statistical probability. |
+| 🌐 **ClinicalTrials.gov Integration** | Protocol ingestion and normalization directly from ClinicalTrials.gov API v2 with local offline caching. |
+| 📚 **RAG Research Assistant** | Hybrid BM25 + dense retrieval + cross-encoder reranking providing research evidence and protocol citations. |
+| 📋 **Clinical Trial Execution** | Protocol-driven day-by-day trial management with longitudinal tracking. |
+| 📈 **Endpoint & Outcome Analysis** | Primary & secondary endpoint evaluation with ICH-E3 compliant study summaries. |
+| 🔬 **Experimental Clinical Analytics** | Post-acute readmission risk analytics with SHAP feature attribution (strictly separated from trial eligibility). |
 
 ---
 
 ## 🏛 Architecture
 
 ```
-┌────────────────────────────────────────────────────────────────┐
-│          Clinical Trial Matching and Research Assistant         │
-├──────────────────────────┬─────────────────────────────────────┤
-│   Patient Matching       │   Trial Execution Engine            │
-│   ─────────────────      │   ─────────────────────────         │
-│   • BGE-Small Embeddings │   • Sequential Day-Gating           │
-│   • BM25 Lexical Search  │   • Daily Observation Forms         │
-│   • MS-MARCO Reranking   │   • Real-Time Patient Withdrawal    │
-│   • Rule-Based Filters   │   • Biomarker Trajectory Tracking   │
-└──────────────────────────┴──────────────┬──────────────────────┘
-                                          │
-                            ┌─────────────▼──────────────┐
-                            │   ML & Reporting Engine     │
-                            │   ─────────────────────     │
-                            │   • Gradient Boosting + RF  │
-                            │   • SHAP Feature Attribution│
-                            │   • ICH-E3 PDF Study Reports│
-                            │   • Context-Aware PDF Export│
-                            └────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                       ClinicalAI Research Platform                          │
+├─────────────────────────────────────┬───────────────────────────────────────┤
+│   Deterministic Eligibility Engine  │   Research Assistant (RAG)            │
+│   ────────────────────────────────  │   ────────────────────────            │
+│   • Canonical Structured Criteria   │   • BM25 Lexical Retrieval            │
+│   • Negation-Aware Normalization    │   • Dense Semantic Embeddings (BGE)   │
+│   • PASS / FAIL / UNKNOWN Evaluation│   • MS-MARCO Cross-Encoder Reranking  │
+│   • Conservative Missing-Data Rules │   • Evidence Citations & Literature   │
+│   • Rule Compatibility Score        │   • Advisory Only (Zero Decision Role)│
+├─────────────────────────────────────┼───────────────────────────────────────┤
+│   Protocol Execution & Endpoints    │   Experimental Outcome Analytics      │
+│   ──────────────────────────────    │   ──────────────────────────────      │
+│   • Day-by-Day Protocol Tracking    │   • Post-Acute Readmission Modeling   │
+│   • Biomarker Trajectory Analysis   │   • SHAP Interpretability             │
+│   • ICH-E3 Study Report Synthesis   │   • Isolated from Eligibility Engine  │
+└─────────────────────────────────────┴───────────────────────────────────────┘
 ```
 
 **Technology Stack:**
 
 | Layer | Technologies |
 |---|---|
-| **Backend** | Python 3.10+, FastAPI, Pydantic v2, Uvicorn |
+| **Backend** | Python 3.11+, FastAPI 0.111+, Pydantic v2, SQLAlchemy 2, Uvicorn |
+| **Database** | SQLite (development) / PostgreSQL (production via `DATABASE_URL`) |
 | **ML / Data Science** | Scikit-Learn, XGBoost, SHAP, NumPy, Pandas, SciPy |
 | **RAG / Search** | Sentence-Transformers (`BAAI/bge-small-en-v1.5`), `rank_bm25`, Cross-Encoder (`ms-marco-MiniLM-L-6-v2`) |
-| **Frontend** | React 18, TypeScript, Vite, Recharts, Vanilla CSS |
-| **Testing** | Pytest, Pytest-Asyncio — 86 test cases |
+| **Frontend** | React 18, TypeScript 5, Vite, Recharts, Vanilla CSS |
+| **Testing** | Pytest — 53+ test cases (unit, integration, benchmark cohort) |
+| **Deployment** | Docker multi-stage, docker-compose, nginx reverse proxy |
 
 ---
 
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Python **3.10+**
+- Python **3.11+**
 - Node.js **18+** and npm
 
 ### 1. Clone the Repository
@@ -83,7 +84,13 @@ git clone https://github.com/Darshanasundar/ClinicalAI.git
 cd ClinicalAI
 ```
 
-### 2. Start the Backend
+### 2. Configure Environment
+```bash
+cp .env.example .env
+# Edit .env if needed — defaults work for local development
+```
+
+### 3. Start the Backend
 ```bash
 # Create and activate a virtual environment
 python3 -m venv venv
@@ -96,14 +103,64 @@ pip install -r requirements.txt
 python3 -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
 ```
 > API live at **http://localhost:8000** · Interactive docs at **http://localhost:8000/docs**
+> Versioned API: **http://localhost:8000/api/v1/**
+> Liveness: **http://localhost:8000/health** · Readiness: **http://localhost:8000/ready**
 
-### 3. Start the Frontend
+### 4. Start the Frontend
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-> App live at **http://localhost:5173**
+> App live at **http://localhost:5180**
+
+### 5. Docker (Full Stack)
+```bash
+cp .env.example .env
+docker compose up
+```
+> Frontend: **http://localhost:5180** · Backend API: **http://localhost:8000**
+
+---
+
+## 🔬 Environment Variables
+
+All configuration is managed via environment variables. See [`.env.example`](.env.example) for the complete list. Key variables:
+
+| Variable | Default | Description |
+|---|---|---|
+| `DATABASE_URL` | `sqlite:///./clinicalai.db` | Database connection string |
+| `ENVIRONMENT` | `development` | `development` / `production` / `test` |
+| `LOG_LEVEL` | `INFO` | Python logging level |
+| `EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | Bi-encoder model for RAG |
+| `RERANKER_MODEL` | `cross-encoder/ms-marco-MiniLM-L-6-v2` | Cross-encoder for RAG reranking |
+| `CORS_ORIGINS` | `http://localhost:5180,...` | Allowed frontend origins |
+
+---
+
+## 🧪 Testing
+
+```bash
+# Activate venv first
+source venv/bin/activate
+
+# Unit tests (fast, no ML models)
+pytest tests/test_rule_engine.py tests/test_generic_rule_engine.py -v
+
+# Integration tests (API flow, requires app imports)
+pytest tests/test_api_integration.py -v
+
+# All non-ML tests
+pytest tests/test_rule_engine.py tests/test_generic_rule_engine.py \
+       tests/test_endpoint_service.py tests/test_followup_service.py \
+       tests/test_api_integration.py -v
+
+# Frontend TypeScript check
+cd frontend && npx tsc --noEmit
+
+# Frontend production build check
+cd frontend && npm run build
+```
 
 ---
 

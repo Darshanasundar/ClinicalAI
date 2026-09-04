@@ -145,15 +145,46 @@ def _load_patient(patient_id: str) -> Dict[str, Any]:
 # GET ALL PATIENTS
 # ============================================================
 
-@router.get("/", response_model=List[Dict[str, Any]])
+@router.get("/")
 def get_all_patients(
-    disease: str = Query("type2_diabetes", description="type2_diabetes, dengue, or all"),
-    limit: int = 500
+    disease: str = Query("type2_diabetes", description="type2_diabetes | dengue | all"),
+    page: int = Query(1, ge=1, description="Page number (1-indexed)"),
+    page_size: int = Query(50, ge=1, le=200, description="Records per page"),
+    gender: str | None = Query(None, description="Filter by gender (Male/Female/Other)"),
+    min_age: float | None = Query(None, ge=0),
+    max_age: float | None = Query(None, le=130),
+    sort_by: str = Query("Patient_ID", description="Column to sort by"),
 ):
+    """Return paginated, filtered list of patients."""
     df = load_patients(disease=disease)
-    df_limited = df.head(limit)
-    df_filled = df_limited.fillna("Unknown")
-    return df_filled.to_dict(orient="records")
+
+    # Filtering
+    if gender:
+        df = df[df.get("Gender", pd.Series(dtype=str)).str.lower() == gender.lower()]
+    if min_age is not None and "Age" in df.columns:
+        df = df[df["Age"] >= min_age]
+    if max_age is not None and "Age" in df.columns:
+        df = df[df["Age"] <= max_age]
+
+    total = len(df)
+
+    # Sorting
+    if sort_by in df.columns:
+        df = df.sort_values(sort_by)
+
+    # Pagination
+    start = (page - 1) * page_size
+    end = start + page_size
+    page_df = df.iloc[start:end].fillna("Unknown")
+
+    return {
+        "items": page_df.to_dict(orient="records"),
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": (total + page_size - 1) // page_size,
+    }
+
 
 
 # ============================================================

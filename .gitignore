@@ -1,4 +1,83 @@
+# Python
 __pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+.eggs/
+*.egg
+dist/
+build/
+*.so
+.tox/
+.coverage
+.coverage.*
+htmlcov/
 .benchmarks/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.log
+
+# Virtual environments
+venv/
+.venv/
+env/
+.env/
+
+# --- Environment & Secrets (NEVER commit these) ---
+.env
+.env.local
+.env.development
+.env.production
+.env.staging
+.env.test
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+secrets/
+credentials/
+private/
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+clinicalai.db
+
+# Alembic
+alembic/versions/
+backend/alembic/versions/
+
+# Model files (large binary artifacts)
+*.pkl
+*.joblib
+*.h5
+*.pt
+*.bin
+.model_cache/
+
+# Node / Frontend
 node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/.env
+frontend/.env.local
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# IDE / Editor
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Docker
+.docker/

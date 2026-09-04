@@ -10,6 +10,7 @@ interface Props {
   onSelectPatient: (pid: string) => void
   locked?: boolean
   onGoToExecution?: () => void
+  onProceedToML?: () => void
 }
 
 const PAPER_PATIENTS = ['P001','P002','P003','P004','P005']
@@ -35,7 +36,7 @@ const cohortTempChart = DAYS.map((d, i) => ({
   'Cohort Mean': +(Object.values(DEMO).reduce((s, p) => s + p.temps[i], 0) / 5).toFixed(2)
 }))
 
-export default function ReportsView({ trialId, disease: _disease, selectedPatientId, onSelectPatient, locked, onGoToExecution }: Props) {
+export default function ReportsView({ trialId, disease: _disease, selectedPatientId, onSelectPatient, locked, onGoToExecution, onProceedToML }: Props) {
   if (locked) {
     return <LockedOverlay onGoToExecution={onGoToExecution} />
   }
@@ -535,6 +536,11 @@ export default function ReportsView({ trialId, disease: _disease, selectedPatien
           <button className="btn btn-success" style={{ fontWeight: 700 }} onClick={handlePrint}>
             📥 Download PDF
           </button>
+          {onProceedToML && (
+            <button className="btn btn-primary" style={{ fontWeight: 700 }} onClick={onProceedToML}>
+              Proceed to ML & Research →
+            </button>
+          )}
         </div>
       </div>
 
@@ -1071,6 +1077,38 @@ export default function ReportsView({ trialId, disease: _disease, selectedPatien
           <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
             <strong>Verdict:</strong> {mlEvaluation.overall_verdict} | <strong>Confidence:</strong> {mlEvaluation.ml_confidence_score}%
           </div>
+        </div>
+      )}
+
+      {/* Sequential Completion Footer Banner */}
+      {onProceedToML && (
+        <div className="card" style={{
+          marginTop: '1.5rem',
+          background: 'linear-gradient(135deg, #0F172A 0%, #1E293B 100%)',
+          border: '1px solid rgba(148, 163, 184, 0.16)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '1rem',
+          padding: '1.25rem 1.5rem',
+          borderRadius: '16px'
+        }}>
+          <div>
+            <div style={{ fontWeight: 800, color: 'white', fontSize: '1.05rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <span style={{ color: '#34D399' }}>✓</span> Clinical Reports Formally Evaluated
+            </div>
+            <div style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.65)', marginTop: '0.2rem' }}>
+              Proceed to Stage 9 to inspect ML predictive models, SHAP explanations, and external literature evidence.
+            </div>
+          </div>
+          <button
+            className="btn btn-primary"
+            style={{ fontWeight: 700, padding: '0.75rem 1.5rem', fontSize: '0.95rem' }}
+            onClick={onProceedToML}
+          >
+            Proceed to ML & Research (Stage 9) →
+          </button>
         </div>
       )}
     </div>

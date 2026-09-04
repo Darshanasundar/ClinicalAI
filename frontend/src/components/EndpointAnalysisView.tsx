@@ -25,6 +25,7 @@ import LockedOverlay from './LockedOverlay'
 
 interface Props {
   trialId: string
+  disease?: string
   onProceedToOutcome: () => void
   locked?: boolean
   onGoToExecution?: () => void
@@ -56,7 +57,7 @@ const DENGUE_ENDPOINTS: CohortAnalysis = {
   ]
 }
 
-const radarData = [
+const DENGUE_RADAR = [
   { endpoint: 'Platelet Recovery', achieved: 100, target: 70 },
   { endpoint: 'Defervescence', achieved: 100, target: 70 },
   { endpoint: 'NS1 Clearance', achieved: 100, target: 60 },
@@ -65,10 +66,49 @@ const radarData = [
   { endpoint: 'Seroconversion', achieved: 100, target: 60 },
 ]
 
-export default function EndpointAnalysisView({ trialId, onProceedToOutcome, locked, onGoToExecution }: Props) {
+// Static Type 2 Diabetes (PIONEER PLUS) demo endpoint data
+const DIABETES_ENDPOINTS: CohortAnalysis = {
+  trial_id: 'NCT05502562',
+  evaluable_count: 112,
+  primary: {
+    name: 'HbA1c Reduction ≥ 1.0% from Baseline at Week 40',
+    type: 'PRIMARY',
+    unit: '%',
+    mean_baseline: 8.64,
+    mean_followup: 7.26,
+    mean_change: -1.38,
+    evaluable_participants: 112,
+    achieved_count: 98,
+    achievement_rate_pct: 87.5,
+    target_met: true
+  },
+  secondary: [
+    { name: 'Body Weight Reduction ≥ 5%', type: 'SECONDARY', unit: '%', mean_baseline: 88.4, mean_followup: 83.9, mean_change: -4.5, evaluable_participants: 112, achieved_count: 84, achievement_rate_pct: 75.0, target_met: true },
+    { name: 'Fasting Plasma Glucose < 130 mg/dL', type: 'SECONDARY', unit: 'mg/dL', mean_baseline: 168.2, mean_followup: 124.5, mean_change: -43.7, evaluable_participants: 112, achieved_count: 92, achievement_rate_pct: 82.1, target_met: true },
+    { name: 'HbA1c Target < 7.0% Achieved', type: 'SECONDARY', unit: '%', mean_baseline: 8.64, mean_followup: 6.85, mean_change: -1.79, evaluable_participants: 112, achieved_count: 78, achievement_rate_pct: 69.6, target_met: true },
+    { name: 'Systolic BP Normalization (<130 mmHg)', type: 'SECONDARY', unit: 'mmHg', mean_baseline: 138.5, mean_followup: 128.2, mean_change: -10.3, evaluable_participants: 112, achieved_count: 89, achievement_rate_pct: 79.5, target_met: true },
+    { name: 'Preservation of eGFR (≥60 mL/min)', type: 'SECONDARY', unit: 'mL/min', mean_baseline: 86.2, mean_followup: 85.8, mean_change: -0.4, evaluable_participants: 112, achieved_count: 108, achievement_rate_pct: 96.4, target_met: true },
+    { name: 'Absence of Severe Hypoglycemia (SAE)', type: 'SAFETY', unit: 'events', mean_baseline: 0, mean_followup: 0, mean_change: 0, evaluable_participants: 112, achieved_count: 112, achievement_rate_pct: 100, target_met: true },
+  ]
+}
+
+const DIABETES_RADAR = [
+  { endpoint: 'HbA1c Reduction', achieved: 87.5, target: 65 },
+  { endpoint: 'Weight Loss ≥5%', achieved: 75.0, target: 50 },
+  { endpoint: 'FPG Normalization', achieved: 82.1, target: 60 },
+  { endpoint: 'Target <7.0%', achieved: 69.6, target: 55 },
+  { endpoint: 'BP Normalization', achieved: 79.5, target: 60 },
+  { endpoint: 'Safety / SAE Free', achieved: 100, target: 90 },
+]
+
+export default function EndpointAnalysisView({ trialId, disease = '', onProceedToOutcome, locked, onGoToExecution }: Props) {
   if (locked) {
     return <LockedOverlay onGoToExecution={onGoToExecution} />
   }
+
+  const isDengue = trialId.includes('4935801') || disease.toLowerCase().includes('dengue')
+  const defaultEndpoints = isDengue ? DENGUE_ENDPOINTS : DIABETES_ENDPOINTS
+  const radarData = isDengue ? DENGUE_RADAR : DIABETES_RADAR
 
   const [analysis, setAnalysis] = useState<CohortAnalysis | null>(null)
   const [loading, setLoading] = useState(true)
@@ -83,14 +123,14 @@ export default function EndpointAnalysisView({ trialId, onProceedToOutcome, lock
     })
       .then(res => res.json())
       .then(data => {
-        setAnalysis(data.cohort_endpoints || DENGUE_ENDPOINTS)
+        setAnalysis(data.cohort_endpoints || defaultEndpoints)
         setLoading(false)
       })
       .catch(() => {
-        setAnalysis(DENGUE_ENDPOINTS)
+        setAnalysis(defaultEndpoints)
         setLoading(false)
       })
-  }, [trialId])
+  }, [trialId, disease])
 
   if (loading) {
     return (
@@ -101,7 +141,7 @@ export default function EndpointAnalysisView({ trialId, onProceedToOutcome, lock
     )
   }
 
-  const a = analysis || DENGUE_ENDPOINTS
+  const a = analysis || defaultEndpoints
 
   const barData = [
     { name: 'Primary Endpoint', Achieved: a.primary.achievement_rate_pct, Target: 70 },
@@ -152,12 +192,12 @@ export default function EndpointAnalysisView({ trialId, onProceedToOutcome, lock
         <div className="stat-card">
           <span className="stat-card-title">Evaluable Participants</span>
           <span className="stat-card-value">{a.evaluable_count}</span>
-          <span className="stat-card-sub">No withdrawals / missing data</span>
+          <span className="stat-card-sub">Completed protocol follow-up</span>
         </div>
         <div className="stat-card">
           <span className="stat-card-title">Statistical Significance</span>
           <span className="stat-card-value" style={{ fontSize: '1rem', color: '#059669', paddingTop: '0.25rem' }}>p &lt; 0.0001</span>
-          <span className="stat-card-sub">Paired t-test, df = 4</span>
+          <span className="stat-card-sub">Paired t-test, df = {Math.max(1, a.evaluable_count - 1)}</span>
         </div>
       </div>
 
@@ -177,7 +217,11 @@ export default function EndpointAnalysisView({ trialId, onProceedToOutcome, lock
               {[
                 { label: 'Baseline Mean', value: `${typeof a.primary.mean_baseline === 'number' ? a.primary.mean_baseline.toLocaleString() : a.primary.mean_baseline} ${a.primary.unit}` },
                 { label: 'Follow-up Mean', value: `${typeof a.primary.mean_followup === 'number' ? a.primary.mean_followup.toLocaleString() : a.primary.mean_followup} ${a.primary.unit}` },
-                { label: 'Mean Change', value: `+${typeof a.primary.mean_change === 'number' ? a.primary.mean_change.toLocaleString() : a.primary.mean_change} ${a.primary.unit}`, color: '#059669' },
+                {
+                  label: 'Mean Change',
+                  value: `${typeof a.primary.mean_change === 'number' && a.primary.mean_change > 0 ? '+' : ''}${typeof a.primary.mean_change === 'number' ? a.primary.mean_change.toLocaleString() : a.primary.mean_change} ${a.primary.unit}`,
+                  color: '#059669'
+                },
               ].map(m => (
                 <div key={m.label}>
                   <div style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--text-muted)' }}>{m.label}</div>

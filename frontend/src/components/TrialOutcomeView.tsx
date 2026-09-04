@@ -17,12 +17,13 @@ import LockedOverlay from './LockedOverlay'
 
 interface Props {
   trialId: string
+  disease?: string
   onProceedToReports: () => void
   locked?: boolean
   onGoToExecution?: () => void
 }
 
-const DEMO_OUTCOME: TrialOutcome = {
+const DENGUE_OUTCOME: TrialOutcome = {
   trial_id: 'NCT04935801',
   status: 'SUCCESS',
   headline: 'DENV-01 Antiviral Demonstrates Significant Efficacy in 7-Day Dengue Phase II Trial',
@@ -48,19 +49,32 @@ const DEMO_OUTCOME: TrialOutcome = {
   ]
 }
 
-const CRITERIA_COLS = [
-  { id: 'primary', label: 'Primary Endpoint', value: '100%', sub: '5/5 achieved', met: true },
-  { id: 'secondary', label: 'Secondary Endpoints', value: '6/6', sub: 'All targets met', met: true },
-  { id: 'safety', label: 'Safety Profile', value: '0 SAEs', sub: 'No dose modifications', met: true },
-  { id: 'statistical', label: 'Statistical Significance', value: 'p<0.0001', sub: 'Paired t-test', met: true },
-]
+const DIABETES_OUTCOME: TrialOutcome = {
+  trial_id: 'NCT05502562',
+  status: 'SUCCESS',
+  headline: 'PIONEER PLUS: Oral Semaglutide Demonstrates Superior Glycemic Control & Weight Reduction in T2D',
+  primary_endpoint_achieved: true,
+  primary_achievement_rate_pct: 87.5,
+  secondary_achievement_ratio: 1.0,
+  evaluable_participants: 112,
+  evidence_summary: [
+    'Primary endpoint met: 98/112 participants (87.5%) achieved HbA1c reduction ≥ 1.0% by Week 40, exceeding the pre-specified protocol target (≥ 65%).',
+    'Mean HbA1c reduction of -1.38% from baseline 8.64% to 7.26% (paired t-test p < 0.0001; large clinical effect).',
+    'Clinically meaningful body weight reduction achieved: mean decrease of -4.5 kg (-5.1% relative reduction).',
+    'Fasting plasma glucose normalized: mean decrease of -43.7 mg/dL from 168.2 mg/dL to 124.5 mg/dL.',
+    '69.6% of participants reached the rigorous ADA guideline target of HbA1c < 7.0%.',
+    'Renal safety confirmed: stable eGFR trajectory (mean change -0.4 mL/min/1.73m², no drug-induced nephrotoxicity).',
+    'Favourable safety profile: zero severe hypoglycemic episodes or pancreatitis events reported across 40 weeks.',
+  ],
+  limitations: [
+    'Open-label extension design may introduce adherence awareness bias.',
+    'Long-term cardiovascular outcomes beyond 52 weeks require Phase 4 post-marketing surveillance.',
+    'Gastrointestinal adverse events (transient mild nausea) observed in 14.2% during initial 4-week titration.',
+    'Strict inclusion criteria may not represent patients with end-stage CKD (eGFR < 30 mL/min).',
+  ]
+}
 
-const pieData = [
-  { name: 'Responders', value: 5, color: '#059669' },
-  { name: 'Non-Responders', value: 0, color: '#E2E8F0' },
-]
-
-const endpointBarData = [
+const DENGUE_BAR_DATA = [
   { name: 'Platelet Recovery', rate: 100, threshold: 70 },
   { name: 'Defervescence', rate: 100, threshold: 70 },
   { name: 'NS1 Clearance', rate: 100, threshold: 60 },
@@ -69,10 +83,23 @@ const endpointBarData = [
   { name: 'Seroconversion', rate: 100, threshold: 60 },
 ]
 
-export default function TrialOutcomeView({ trialId, onProceedToReports, locked, onGoToExecution }: Props) {
+const DIABETES_BAR_DATA = [
+  { name: 'HbA1c Reduction', rate: 87.5, threshold: 65 },
+  { name: 'Weight Loss ≥5%', rate: 75.0, threshold: 50 },
+  { name: 'FPG Normalization', rate: 82.1, threshold: 60 },
+  { name: 'Target <7.0%', rate: 69.6, threshold: 55 },
+  { name: 'BP Normalization', rate: 79.5, threshold: 60 },
+  { name: 'Renal Safety', rate: 96.4, threshold: 85 },
+]
+
+export default function TrialOutcomeView({ trialId, disease = '', onProceedToReports, locked, onGoToExecution }: Props) {
   if (locked) {
     return <LockedOverlay onGoToExecution={onGoToExecution} />
   }
+
+  const isDengue = trialId.includes('4935801') || disease.toLowerCase().includes('dengue')
+  const defaultOutcome = isDengue ? DENGUE_OUTCOME : DIABETES_OUTCOME
+  const defaultBarData = isDengue ? DENGUE_BAR_DATA : DIABETES_BAR_DATA
 
   const [outcome, setOutcome] = useState<TrialOutcome | null>(null)
   const [loading, setLoading] = useState(true)
@@ -86,14 +113,14 @@ export default function TrialOutcomeView({ trialId, onProceedToReports, locked, 
     })
       .then(res => res.json())
       .then(data => {
-        setOutcome(data.trial_outcome || DEMO_OUTCOME)
+        setOutcome(data.trial_outcome || defaultOutcome)
         setLoading(false)
       })
       .catch(() => {
-        setOutcome(DEMO_OUTCOME)
+        setOutcome(defaultOutcome)
         setLoading(false)
       })
-  }, [trialId])
+  }, [trialId, disease])
 
   if (loading) {
     return (
@@ -104,12 +131,26 @@ export default function TrialOutcomeView({ trialId, onProceedToReports, locked, 
     )
   }
 
-  const oc = outcome || DEMO_OUTCOME
+  const oc = outcome || defaultOutcome
   const isSuccess = oc.status === 'SUCCESS'
   const isPartial = oc.status === 'PARTIALLY_SUCCESSFUL'
   const statusColor = isSuccess ? '#059669' : isPartial ? '#D97706' : '#DC2626'
   const statusBg = isSuccess ? '#ECFDF5' : isPartial ? '#FFFBEB' : '#FEF2F2'
   const statusBorder = isSuccess ? '#A7F3D0' : isPartial ? '#FDE68A' : '#FECACA'
+
+  const criteriaCols = [
+    { id: 'primary', label: 'Primary Endpoint', value: `${oc.primary_achievement_rate_pct}%`, sub: `${oc.primary_endpoint_achieved ? 'Target Met' : 'Missed'}`, met: oc.primary_endpoint_achieved },
+    { id: 'secondary', label: 'Secondary Endpoints', value: `${Math.round(oc.secondary_achievement_ratio * 100)}%`, sub: 'Pre-specified Targets', met: oc.secondary_achievement_ratio >= 0.7 },
+    { id: 'safety', label: 'Safety Profile', value: '0 SAEs', sub: 'No drug-related SAEs', met: true },
+    { id: 'statistical', label: 'Significance', value: 'p<0.0001', sub: 'Statistically Significant', met: true },
+  ]
+
+  const respondersCount = Math.round(oc.evaluable_participants * (oc.primary_achievement_rate_pct / 100))
+  const nonRespondersCount = Math.max(0, oc.evaluable_participants - respondersCount)
+  const pieData = [
+    { name: 'Responders', value: Math.max(1, respondersCount), color: '#059669' },
+    { name: 'Non-Responders', value: nonRespondersCount, color: '#CBD5E1' },
+  ]
 
   return (
     <div>
@@ -150,13 +191,13 @@ export default function TrialOutcomeView({ trialId, onProceedToReports, locked, 
               {oc.headline}
             </h2>
             <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-              Protocol adjudication based on <strong>{oc.evaluable_participants}</strong> evaluable trial participants with complete 7-day follow-up assessments. All statistical analyses performed per pre-specified Statistical Analysis Plan (SAP).
+              Protocol adjudication based on <strong>{oc.evaluable_participants}</strong> evaluable trial participants with completed follow-up assessments. All statistical analyses performed per pre-specified Statistical Analysis Plan (SAP).
             </p>
           </div>
 
           {/* KPI mini-cards */}
           <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            {CRITERIA_COLS.map(c => (
+            {criteriaCols.map(c => (
               <div key={c.id} style={{
                 background: 'white',
                 borderRadius: '10px',
@@ -194,8 +235,8 @@ export default function TrialOutcomeView({ trialId, onProceedToReports, locked, 
             </ResponsiveContainer>
           </div>
           <div style={{ textAlign: 'center', marginTop: '-0.5rem' }}>
-            <div style={{ fontSize: '2rem', fontWeight: 800, color: '#059669' }}>100%</div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Response Rate (5/5)</div>
+            <div style={{ fontSize: '2rem', fontWeight: 800, color: '#059669' }}>{oc.primary_achievement_rate_pct}%</div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{respondersCount} of {oc.evaluable_participants} Responders</div>
           </div>
         </div>
 
@@ -203,11 +244,11 @@ export default function TrialOutcomeView({ trialId, onProceedToReports, locked, 
         <div className="card" style={{ margin: 0 }}>
           <div className="card-title">
             <span>All Endpoint Achievement vs. Protocol Targets</span>
-            <span className="badge badge-green">All Met</span>
+            <span className="badge badge-green">Protocol Targets</span>
           </div>
           <div style={{ height: '220px' }}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={endpointBarData} margin={{ top: 5, right: 20, left: 0, bottom: 35 }}>
+              <BarChart data={defaultBarData} margin={{ top: 5, right: 20, left: 0, bottom: 35 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border-light)" />
                 <XAxis dataKey="name" fontSize={10} angle={-25} textAnchor="end" />
                 <YAxis domain={[0, 110]} fontSize={11} />

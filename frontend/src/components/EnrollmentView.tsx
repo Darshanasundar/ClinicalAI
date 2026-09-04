@@ -15,9 +15,10 @@ interface Props {
   trialId: string
   approvedPatientIds: string[]
   onProceedToExecution: () => void
+  onEnrollmentConfirmed?: () => void
 }
 
-export default function EnrollmentView({ trialId, approvedPatientIds, onProceedToExecution }: Props) {
+export default function EnrollmentView({ trialId, approvedPatientIds, onProceedToExecution, onEnrollmentConfirmed }: Props) {
   const [enrolledList, setEnrolledList] = useState<EnrolledParticipant[]>([])
   const [loading, setLoading] = useState(true)
   const [assignedArm, setAssignedArm] = useState('Standard Investigational Arm')
@@ -57,6 +58,7 @@ export default function EnrollmentView({ trialId, approvedPatientIds, onProceedT
       })
       if (res.ok) {
         fetchEnrolled()
+        onEnrollmentConfirmed?.()
       }
     } catch (err) {
       console.error('Enrollment error:', err)
