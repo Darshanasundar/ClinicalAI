@@ -24,6 +24,7 @@ from backend.app.api import (
     followup_routes,
     analysis_routes,
     research_routes,
+    communication_routes,
 )
 
 settings = get_settings()
@@ -79,6 +80,7 @@ def create_app() -> FastAPI:
     app.include_router(followup_routes.router,   prefix=f"{v1}/followup",  tags=["Follow-up"])
     app.include_router(analysis_routes.router,   prefix=f"{v1}/analysis",  tags=["Analysis"])
     app.include_router(research_routes.router,   prefix=f"{v1}/research",  tags=["Research"])
+    app.include_router(communication_routes.router, prefix=f"{v1}/communications", tags=["Communications"])
 
     # ── Backward-compat unversioned aliases (existing frontend still works) ──
     app.include_router(trial_routes.router,      prefix="/api/trials",    tags=["Trials (compat)"], include_in_schema=False)
@@ -88,6 +90,7 @@ def create_app() -> FastAPI:
     app.include_router(followup_routes.router,   prefix="/api/followup",  tags=["Follow-up (compat)"], include_in_schema=False)
     app.include_router(analysis_routes.router,   prefix="/api/analysis",  tags=["Analysis (compat)"], include_in_schema=False)
     app.include_router(research_routes.router,   prefix="/api/research",  tags=["Research (compat)"], include_in_schema=False)
+    app.include_router(communication_routes.router, prefix="/api/communications", tags=["Communications (compat)"], include_in_schema=False)
 
     # ── Health & Readiness Endpoints ─────────────────────────────────────────
     @app.get("/health", tags=["Health"], summary="Liveness probe")

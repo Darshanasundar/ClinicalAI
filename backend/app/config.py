@@ -7,7 +7,11 @@ Never hard-code deployment-specific values here.
 
 from functools import lru_cache
 from typing import List
-from pydantic_settings import BaseSettings, SettingsConfigDict
+try:
+    from pydantic_settings import BaseSettings, SettingsConfigDict
+except ImportError:
+    from pydantic import BaseModel as BaseSettings  # type: ignore
+    SettingsConfigDict = dict  # type: ignore
 
 
 class Settings(BaseSettings):

@@ -33,6 +33,16 @@ class FollowUpService:
             "NCT05502562": set()
         }
 
+    def reset_trial_data(self, trial_id: str) -> Dict[str, Any]:
+        """Clear execution and follow-up records for a given trial ID."""
+        trial_id = trial_id.strip().upper()
+        self._records = [r for r in self._records if r.get("trial_id", "").strip().upper() != trial_id]
+        self._index = {k: v for k, v in self._index.items() if f"_{trial_id}_" not in k and not k.endswith(f"_{trial_id}")}
+        self._missed_visits = {k: v for k, v in self._missed_visits.items() if f"_{trial_id}_" not in k}
+        self._withdrawn_info.pop(trial_id, None)
+        self._completed_days[trial_id] = set()
+        return {"cleared_trial_id": trial_id}
+
     def _get_key(self, patient_id: str, trial_id: str, visit_or_day: str) -> str:
         return f"{patient_id.strip().upper()}_{trial_id.strip().upper()}_{str(visit_or_day).strip().lower()}"
 
@@ -44,11 +54,7 @@ class FollowUpService:
         ]
         if registered_pids:
             return sorted(list(set(registered_pids)))
-
-        is_dengue = "4935801" in str(trial_id)
-        if is_dengue:
-            return [f"DEN{i:03d}" for i in range(1, 11)]
-        return ["P001", "P002", "P003", "DM006", "DM007", "DM008", "DM010", "DM014"]
+        return []
 
     def get_withdrawn_patient_ids(self, trial_id: str) -> Set[str]:
         trial_id = trial_id.strip().upper()

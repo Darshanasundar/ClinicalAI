@@ -10,6 +10,9 @@ from backend.app.schemas.matching import (
 from backend.app.schemas.enrollment import EnrollmentSchema, EnrollmentCreateSchema
 from backend.app.schemas.ml import MLPredictionSchema
 from backend.app.schemas.research import RAGResultSchema, RAGResponseSchema
+from backend.app.schemas.communication import (
+    MessageSendRequest, MessageRespondRequest, CommunicationLogSchema
+)
 
 __all__ = [
     "PaginatedResponse", "ErrorDetail", "ErrorResponse",
@@ -19,4 +22,6 @@ __all__ = [
     "EnrollmentSchema", "EnrollmentCreateSchema",
     "MLPredictionSchema",
     "RAGResultSchema", "RAGResponseSchema",
+    "MessageSendRequest", "MessageRespondRequest", "CommunicationLogSchema",
 ]
+

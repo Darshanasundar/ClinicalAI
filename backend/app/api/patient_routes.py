@@ -24,6 +24,12 @@ _ADDED_VOLUNTEERS: List[Dict[str, Any]] = []
 
 class NewVolunteerSchema(BaseModel):
     patient_id: Optional[str] = None
+    full_name: Optional[str] = None
+    phone_number: Optional[str] = None
+    email: Optional[str] = None
+    emergency_contact_name: Optional[str] = None
+    emergency_contact_phone: Optional[str] = None
+    blood_group: Optional[str] = "O+"
     disease: str = "Type 2 Diabetes" # or "Dengue"
     age: int
     gender: str
@@ -98,6 +104,17 @@ def load_patients(disease: str = "type2_diabetes") -> pd.DataFrame:
                 diab_added = added_df[added_df.get("_disease", "").str.lower().str.contains("diab")]
                 if not diab_added.empty:
                     combined = pd.concat([combined, diab_added], ignore_index=True)
+
+    # Ensure Phone Number and Email are populated
+    if "Phone_Number" not in combined.columns:
+        combined["Phone_Number"] = combined["Patient_ID"].apply(lambda pid: f"+91 9820{abs(hash(str(pid))) % 89999 + 10000}")
+    else:
+        combined["Phone_Number"] = combined["Phone_Number"].fillna(combined["Patient_ID"].apply(lambda pid: f"+91 9820{abs(hash(str(pid))) % 89999 + 10000}"))
+
+    if "Email" not in combined.columns:
+        combined["Email"] = combined["Patient_ID"].apply(lambda pid: f"{str(pid).lower()}@clinicaltrial.org")
+    else:
+        combined["Email"] = combined["Email"].fillna(combined["Patient_ID"].apply(lambda pid: f"{str(pid).lower()}@clinicaltrial.org"))
 
     return combined
 
@@ -246,6 +263,12 @@ def add_new_volunteer(v: NewVolunteerSchema):
 
     record: Dict[str, Any] = {
         "Patient_ID": patient_id,
+        "Full_Name": v.full_name or f"Volunteer {patient_id}",
+        "Phone_Number": v.phone_number or "+91 98200 12345",
+        "Email": v.email or f"{patient_id.lower()}@clinicaltrial.org",
+        "Emergency_Contact_Name": v.emergency_contact_name or "Family Contact",
+        "Emergency_Contact_Phone": v.emergency_contact_phone or "+91 98200 99999",
+        "Blood_Group": v.blood_group or "O+",
         "Age": v.age,
         "Gender": v.gender,
         "Location": v.location,

@@ -120,9 +120,13 @@ def normalize_patient(raw: Dict[str, Any]) -> Dict[str, Any]:
 
     # 1. Demographics
     norm["age"] = _safe_float(
-        raw.get("Age") if raw.get("Age") is not None else raw.get("age")
+        raw.get("Age") if raw.get("Age") is not None
+        else raw.get("age") if raw.get("age") is not None
+        else raw.get("AGE")
     )
-    gender_raw = str(raw.get("Gender") or raw.get("gender") or "").strip().lower()
+    gender_raw = str(
+        raw.get("Gender") or raw.get("gender") or raw.get("Sex") or raw.get("sex") or ""
+    ).strip().lower()
     if gender_raw in ["female", "f"]:
         norm["gender"] = "Female"
     elif gender_raw in ["male", "m"]:
@@ -133,44 +137,70 @@ def normalize_patient(raw: Dict[str, Any]) -> Dict[str, Any]:
     # 2. Key Biomarkers & Vitals
     norm["hba1c"] = _safe_float(
         raw.get("HbA1c_percent") if raw.get("HbA1c_percent") is not None
+        else raw.get("HbA1c") if raw.get("HbA1c") is not None
         else raw.get("hba1c") if raw.get("hba1c") is not None
-        else raw.get("HbA1c")
+        else raw.get("hba1c_percent")
     )
     norm["fasting_glucose"] = _safe_float(
         raw.get("Fasting_Glucose_mg_dL") if raw.get("Fasting_Glucose_mg_dL") is not None
+        else raw.get("Fasting_Glucose") if raw.get("Fasting_Glucose") is not None
         else raw.get("fasting_glucose") if raw.get("fasting_glucose") is not None
-        else raw.get("Fasting_Glucose")
+        else raw.get("fasting_glucose_mg_dl")
     )
     norm["egfr"] = _safe_float(
         raw.get("eGFR_mL_min_1_73m2") if raw.get("eGFR_mL_min_1_73m2") is not None
+        else raw.get("eGFR") if raw.get("eGFR") is not None
         else raw.get("egfr") if raw.get("egfr") is not None
-        else raw.get("eGFR")
+        else raw.get("egfr_ml_min_1_73m2")
     )
     norm["creatinine"] = _safe_float(
-        raw.get("Creatinine_mg_dl") or raw.get("creatinine") or raw.get("Creatinine")
+        raw.get("Creatinine_mg_dL") if raw.get("Creatinine_mg_dL") is not None
+        else raw.get("Creatinine_mg_dl") if raw.get("Creatinine_mg_dl") is not None
+        else raw.get("Creatinine") if raw.get("Creatinine") is not None
+        else raw.get("creatinine")
     )
     norm["platelet_count"] = _safe_float(
-        raw.get("Platelet_Count") or raw.get("platelet_count") or raw.get("platelets")
+        raw.get("Platelets_per_uL") if raw.get("Platelets_per_uL") is not None
+        else raw.get("Platelet_Count") if raw.get("Platelet_Count") is not None
+        else raw.get("platelet_count") if raw.get("platelet_count") is not None
+        else raw.get("platelets") if raw.get("platelets") is not None
+        else raw.get("Platelets")
     )
     norm["wbc_count"] = _safe_float(
-        raw.get("WBC_Count") or raw.get("wbc_count") or raw.get("wbc")
+        raw.get("WBC_per_uL") if raw.get("WBC_per_uL") is not None
+        else raw.get("WBC_Count") if raw.get("WBC_Count") is not None
+        else raw.get("wbc_count") if raw.get("wbc_count") is not None
+        else raw.get("wbc") if raw.get("wbc") is not None
+        else raw.get("WBC")
     )
     norm["hematocrit"] = _safe_float(
-        raw.get("Hematocrit_percent") or raw.get("hematocrit")
+        raw.get("Hematocrit_percent") if raw.get("Hematocrit_percent") is not None
+        else raw.get("hematocrit") if raw.get("hematocrit") is not None
+        else raw.get("Hematocrit")
     )
     norm["temperature"] = _safe_float(
-        raw.get("Temperature_C") or raw.get("temperature")
+        raw.get("Temperature_C") if raw.get("Temperature_C") is not None
+        else raw.get("temperature") if raw.get("temperature") is not None
+        else raw.get("Temperature")
     )
     norm["fever_duration_days"] = _safe_float(
-        raw.get("Fever_Duration_Days") or raw.get("fever_duration_days") or raw.get("Duration_Fever_Days")
+        raw.get("Days_Since_Fever_Onset") if raw.get("Days_Since_Fever_Onset") is not None
+        else raw.get("days_since_fever_onset") if raw.get("days_since_fever_onset") is not None
+        else raw.get("days_since_fever") if raw.get("days_since_fever") is not None
+        else raw.get("Fever_Duration_Days") if raw.get("Fever_Duration_Days") is not None
+        else raw.get("fever_duration_days") if raw.get("fever_duration_days") is not None
+        else raw.get("Duration_Fever_Days")
     )
     norm["bmi"] = _safe_float(raw.get("BMI") or raw.get("bmi"))
-    norm["weight"] = _safe_float(raw.get("Weight_kg") or raw.get("weight"))
+    norm["weight"] = _safe_float(raw.get("Weight_kg") or raw.get("weight") or raw.get("Weight") or raw.get("weight_kg"))
+    norm["height"] = _safe_float(raw.get("Height_cm") or raw.get("height") or raw.get("Height") or raw.get("height_cm"))
+    norm["ast"] = _safe_float(raw.get("AST_U_L") or raw.get("ast") or raw.get("AST") or raw.get("ast_u_l"))
+    norm["alt"] = _safe_float(raw.get("ALT_U_L") or raw.get("alt") or raw.get("ALT") or raw.get("alt_u_l"))
 
     # 3. Trial Consent
     consent_val = raw.get("Consent_for_Trial")
     if consent_val is None:
-        consent_val = raw.get("consent")
+        consent_val = raw.get("consent") or raw.get("Consent")
     if consent_val is not None:
         norm["consent"] = str(consent_val).strip().lower() in ["yes", "y", "true", "1"]
     else:
@@ -179,7 +209,7 @@ def normalize_patient(raw: Dict[str, Any]) -> Dict[str, Any]:
     # 4. Pregnancy / Lactation
     preg_val = raw.get("Pregnancy")
     if preg_val is None:
-        preg_val = raw.get("pregnant")
+        preg_val = raw.get("pregnant") or raw.get("Pregnant")
     if preg_val is not None:
         norm["pregnant"] = str(preg_val).strip().lower() in ["yes", "y", "true", "pregnant", "1"]
     else:
@@ -193,6 +223,8 @@ def normalize_patient(raw: Dict[str, Any]) -> Dict[str, Any]:
         str(raw.get("Medical_History") or ""),
         str(raw.get("Diagnosis") or ""),
         str(raw.get("Symptoms") or ""),
+        str(raw.get("Warning_Signs") or ""),
+        str(raw.get("Allergies") or ""),
     ])).lower()
 
     # Type 2 Diabetes
@@ -205,10 +237,12 @@ def normalize_patient(raw: Dict[str, Any]) -> Dict[str, Any]:
 
     # Dengue infection
     dengue_pos = _has_positive_finding(cond_text, "dengue")
-    ns1_raw = str(raw.get("NS1_Antigen") or raw.get("ns1") or "").strip().lower()
-    igm_raw = str(raw.get("Dengue_IgM") or raw.get("igm") or "").strip().lower()
+    ns1_raw = str(raw.get("NS1_Antigen") or raw.get("ns1") or raw.get("NS1") or "").strip().lower()
+    igm_raw = str(raw.get("IgM_Antibody") or raw.get("Dengue_IgM") or raw.get("igm") or raw.get("IgM") or "").strip().lower()
+    igg_raw = str(raw.get("IgG_Antibody") or raw.get("Dengue_IgG") or raw.get("igg") or raw.get("IgG") or "").strip().lower()
     ns1_pos = ns1_raw in ["positive", "pos", "1", "true"]
     igm_pos = igm_raw in ["positive", "pos", "1", "true"]
+    igg_pos = igg_raw in ["positive", "pos", "1", "true"]
 
     norm["has_dengue_infection"] = (
         bool(dengue_pos)
@@ -218,6 +252,7 @@ def normalize_patient(raw: Dict[str, Any]) -> Dict[str, Any]:
     )
     norm["ns1_positive"] = ns1_pos
     norm["dengue_igm_positive"] = igm_pos
+    norm["dengue_igg_positive"] = igg_pos
 
     # Medical exclusions with explicit negation check
     # Pancreatitis
@@ -243,7 +278,9 @@ def normalize_patient(raw: Dict[str, Any]) -> Dict[str, Any]:
 
     # Hepatic failure
     hepatic = _has_positive_finding(cond_text, "hepatic failure") or _has_positive_finding(cond_text, "liver failure")
-    norm["hepatic_failure"] = bool(hepatic) if hepatic is not None else False
+    ast_high = norm.get("ast") is not None and norm["ast"] > 250
+    alt_high = norm.get("alt") is not None and norm["alt"] > 250
+    norm["hepatic_failure"] = bool(hepatic) if hepatic is not None else (ast_high or alt_high)
 
     # Medications
     meds_text = str(raw.get("Current_Medication") or "").lower()

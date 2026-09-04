@@ -176,3 +176,35 @@ class AuditTrail(Base):
     new_value = Column(JSON, nullable=True)
     request_id = Column(String, nullable=True)
     notes = Column(Text, nullable=True)
+
+
+class CommunicationLog(Base):
+    """
+    Asynchronous, investigator-initiated communication log for consent requests,
+    trial updates, and follow-up reminders. Responses are logged by the investigator
+    on the patient's behalf.
+    """
+    __tablename__ = "communication_logs"
+
+    id = Column(String, primary_key=True, default=_uuid)
+    trial_id = Column(String, nullable=False, index=True)
+    patient_id = Column(String, nullable=False, index=True)
+    message_type = Column(String, nullable=False)  # 'CONSENT_REQUEST' | 'FOLLOW_UP_REMINDER' | 'TRIAL_UPDATE'
+    message_text = Column(Text, nullable=False)
+    status = Column(String, nullable=False, default="SENT")  # 'SENT'
+    response_status = Column(String, nullable=True, default="PENDING")  # 'PENDING' | 'CONSENTED' | 'DECLINED' | 'NO_RESPONSE'
+    response_note = Column(Text, nullable=True)
+    sent_at = Column(DateTime, default=_now, nullable=False)
+    responded_at = Column(DateTime, nullable=True)
+
+    __table_args__ = (
+        CheckConstraint(
+            "message_type IN ('CONSENT_REQUEST', 'FOLLOW_UP_REMINDER', 'TRIAL_UPDATE')",
+            name="ck_communication_message_type",
+        ),
+        CheckConstraint(
+            "response_status IN ('PENDING', 'CONSENTED', 'DECLINED', 'NO_RESPONSE')",
+            name="ck_communication_response_status",
+        ),
+    )
+

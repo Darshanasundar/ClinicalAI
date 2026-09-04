@@ -210,8 +210,12 @@ def simulate_trial_execution(req: CohortSimulationRequest):
     if req.patient_ids:
         patient_ids = req.patient_ids
     else:
-        df = load_patients(disease="dengue" if is_dengue else "type2_diabetes")
-        patient_ids = df["Patient_ID"].head(25).tolist()
+        enrolled_pids = followup_service.get_enrolled_patient_ids(trial_id)
+        if enrolled_pids:
+            patient_ids = enrolled_pids
+        else:
+            df = load_patients(disease="dengue" if is_dengue else "type2_diabetes")
+            patient_ids = df["Patient_ID"].head(10).tolist()
 
     # Timepoints
     if is_dengue:

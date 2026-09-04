@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, BarChart, Bar } from 'recharts'
 
 export interface PatientInfo {
@@ -129,21 +129,36 @@ const EMPTY_FORM: ClinicalFormData = {
   physicianNotes: ''
 }
 
+export interface DengueExecutionState {
+  currentDay: number
+  completedDays: number[]
+  trialRecords: Record<string, Record<number, ClinicalFormData>>
+  viewMode: 'EXECUTION' | 'RESULTS'
+}
+
 interface Props {
   trialId?: string
+  dengueState?: DengueExecutionState
+  onDengueStateChange?: (state: DengueExecutionState) => void
   onProceedToEndpoints?: () => void
 }
 
-export default function DengueTrialExecutionView({ onProceedToEndpoints }: Props) {
-  // In-Memory Prototype State: always resets on fresh mount
-  const [currentDay, setCurrentDay] = useState<number>(1)
-  const [completedDays, setCompletedDays] = useState<number[]>([])
+export default function DengueTrialExecutionView({ dengueState, onDengueStateChange, onProceedToEndpoints }: Props) {
+  const [currentDay, setCurrentDay] = useState<number>(dengueState?.currentDay ?? 1)
+  const [completedDays, setCompletedDays] = useState<number[]>(dengueState?.completedDays ?? [])
   
   // 35-record dataset: patientId -> day (1..7) -> ClinicalFormData
-  const [trialRecords, setTrialRecords] = useState<Record<string, Record<number, ClinicalFormData>>>({})
+  const [trialRecords, setTrialRecords] = useState<Record<string, Record<number, ClinicalFormData>>>(dengueState?.trialRecords ?? {})
   
   // Active UI View: 'EXECUTION' or 'RESULTS'
-  const [viewMode, setViewMode] = useState<'EXECUTION' | 'RESULTS'>('EXECUTION')
+  const [viewMode, setViewMode] = useState<'EXECUTION' | 'RESULTS'>(dengueState?.viewMode ?? 'EXECUTION')
+
+  // Synchronize state changes back to parent
+  useEffect(() => {
+    if (onDengueStateChange) {
+      onDengueStateChange({ currentDay, completedDays, trialRecords, viewMode })
+    }
+  }, [currentDay, completedDays, trialRecords, viewMode])
   
   // Data Entry Form Modal State
   const [selectedPatient, setSelectedPatient] = useState<PatientInfo | null>(null)

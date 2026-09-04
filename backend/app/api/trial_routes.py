@@ -127,3 +127,27 @@ def fetch_and_ingest_trial(nct_id: str):
 @router.post("/upload", response_model=TrialSchema)
 def upload_trial(trial_id: str = "NCT05502562"):
     return get_trial_details(trial_id)
+
+
+# ============================================================
+# RESET TRIAL ENROLLMENT & EXECUTION RECORDS
+# ============================================================
+
+@router.post("/{trial_id}/reset")
+def reset_trial_records(trial_id: str):
+    """
+    Permanently clear enrollment and execution records for a specific trial protocol.
+    """
+    normalized_id = trial_id.strip().upper()
+    from backend.app.api.enrollment_routes import clear_enrollment_records
+    from backend.app.services.followup_service import followup_service
+
+    cleared_enrolled = clear_enrollment_records(normalized_id)
+    followup_service.reset_trial_data(normalized_id)
+
+    return {
+        "status": "success",
+        "message": f"Successfully cleared all enrollment and execution records for trial {normalized_id}",
+        "trial_id": normalized_id,
+        "cleared_enrolled_count": cleared_enrolled
+    }

@@ -34,7 +34,7 @@ interface Props {
 // Static dengue demo endpoint data
 const DENGUE_ENDPOINTS: CohortAnalysis = {
   trial_id: 'NCT04935801',
-  evaluable_count: 5,
+  evaluable_count: 10,
   primary: {
     name: 'Platelet Count Recovery to ≥150,000/µL',
     type: 'PRIMARY',
@@ -42,18 +42,18 @@ const DENGUE_ENDPOINTS: CohortAnalysis = {
     mean_baseline: 144600,
     mean_followup: 198600,
     mean_change: 54000,
-    evaluable_participants: 5,
-    achieved_count: 5,
+    evaluable_participants: 10,
+    achieved_count: 10,
     achievement_rate_pct: 100,
     target_met: true
   },
   secondary: [
-    { name: 'Complete Defervescence (Temp <37.5°C)', type: 'SECONDARY', unit: '°C', mean_baseline: 38.16, mean_followup: 36.56, mean_change: -1.6, evaluable_participants: 5, achieved_count: 5, achievement_rate_pct: 100, target_met: true },
-    { name: 'NS1 Antigen Clearance by Day 5', type: 'SECONDARY', unit: 'n/a', mean_baseline: 5, mean_followup: 0, mean_change: -5, evaluable_participants: 5, achieved_count: 5, achievement_rate_pct: 100, target_met: true },
-    { name: 'WBC Count Normalization (4–11 k/µL)', type: 'SECONDARY', unit: 'k/µL', mean_baseline: 3.4, mean_followup: 6.2, mean_change: 2.8, evaluable_participants: 5, achieved_count: 4, achievement_rate_pct: 80, target_met: true },
-    { name: 'Hematocrit Stabilization (<45%)', type: 'SECONDARY', unit: '%', mean_baseline: 48.2, mean_followup: 42.6, mean_change: -5.6, evaluable_participants: 5, achieved_count: 5, achievement_rate_pct: 100, target_met: true },
-    { name: 'Dengue IgG Seroconversion by Day 7', type: 'SECONDARY', unit: 'n/a', mean_baseline: 0, mean_followup: 5, mean_change: 5, evaluable_participants: 5, achieved_count: 5, achievement_rate_pct: 100, target_met: true },
-    { name: 'Absence of Serious Adverse Events', type: 'SAFETY', unit: 'events', mean_baseline: 0, mean_followup: 0, mean_change: 0, evaluable_participants: 5, achieved_count: 5, achievement_rate_pct: 100, target_met: true },
+    { name: 'Complete Defervescence (Temp <37.5°C)', type: 'SECONDARY', unit: '°C', mean_baseline: 38.16, mean_followup: 36.56, mean_change: -1.6, evaluable_participants: 10, achieved_count: 10, achievement_rate_pct: 100, target_met: true },
+    { name: 'NS1 Antigen Clearance by Day 5', type: 'SECONDARY', unit: 'n/a', mean_baseline: 10, mean_followup: 0, mean_change: -10, evaluable_participants: 10, achieved_count: 10, achievement_rate_pct: 100, target_met: true },
+    { name: 'WBC Count Normalization (4–11 k/µL)', type: 'SECONDARY', unit: 'k/µL', mean_baseline: 3.4, mean_followup: 6.2, mean_change: 2.8, evaluable_participants: 10, achieved_count: 9, achievement_rate_pct: 90, target_met: true },
+    { name: 'Hematocrit Stabilization (<45%)', type: 'SECONDARY', unit: '%', mean_baseline: 48.2, mean_followup: 42.6, mean_change: -5.6, evaluable_participants: 10, achieved_count: 10, achievement_rate_pct: 100, target_met: true },
+    { name: 'Dengue IgG Seroconversion by Day 7', type: 'SECONDARY', unit: 'n/a', mean_baseline: 0, mean_followup: 10, mean_change: 10, evaluable_participants: 10, achieved_count: 10, achievement_rate_pct: 100, target_met: true },
+    { name: 'Absence of Serious Adverse Events', type: 'SAFETY', unit: 'events', mean_baseline: 0, mean_followup: 0, mean_change: 0, evaluable_participants: 10, achieved_count: 10, achievement_rate_pct: 100, target_met: true },
   ]
 }
 
@@ -61,7 +61,7 @@ const DENGUE_RADAR = [
   { endpoint: 'Platelet Recovery', achieved: 100, target: 70 },
   { endpoint: 'Defervescence', achieved: 100, target: 70 },
   { endpoint: 'NS1 Clearance', achieved: 100, target: 60 },
-  { endpoint: 'WBC Normal', achieved: 80, target: 60 },
+  { endpoint: 'WBC Normal', achieved: 90, target: 60 },
   { endpoint: 'Hematocrit', achieved: 100, target: 65 },
   { endpoint: 'Seroconversion', achieved: 100, target: 60 },
 ]
@@ -69,7 +69,7 @@ const DENGUE_RADAR = [
 // Static Type 2 Diabetes (PIONEER PLUS) demo endpoint data
 const DIABETES_ENDPOINTS: CohortAnalysis = {
   trial_id: 'NCT05502562',
-  evaluable_count: 112,
+  evaluable_count: 10,
   primary: {
     name: 'HbA1c Reduction ≥ 1.0% from Baseline at Week 40',
     type: 'PRIMARY',
@@ -77,18 +77,18 @@ const DIABETES_ENDPOINTS: CohortAnalysis = {
     mean_baseline: 8.64,
     mean_followup: 7.26,
     mean_change: -1.38,
-    evaluable_participants: 112,
-    achieved_count: 98,
-    achievement_rate_pct: 87.5,
+    evaluable_participants: 10,
+    achieved_count: 9,
+    achievement_rate_pct: 90.0,
     target_met: true
   },
   secondary: [
-    { name: 'Body Weight Reduction ≥ 5%', type: 'SECONDARY', unit: '%', mean_baseline: 88.4, mean_followup: 83.9, mean_change: -4.5, evaluable_participants: 112, achieved_count: 84, achievement_rate_pct: 75.0, target_met: true },
-    { name: 'Fasting Plasma Glucose < 130 mg/dL', type: 'SECONDARY', unit: 'mg/dL', mean_baseline: 168.2, mean_followup: 124.5, mean_change: -43.7, evaluable_participants: 112, achieved_count: 92, achievement_rate_pct: 82.1, target_met: true },
-    { name: 'HbA1c Target < 7.0% Achieved', type: 'SECONDARY', unit: '%', mean_baseline: 8.64, mean_followup: 6.85, mean_change: -1.79, evaluable_participants: 112, achieved_count: 78, achievement_rate_pct: 69.6, target_met: true },
-    { name: 'Systolic BP Normalization (<130 mmHg)', type: 'SECONDARY', unit: 'mmHg', mean_baseline: 138.5, mean_followup: 128.2, mean_change: -10.3, evaluable_participants: 112, achieved_count: 89, achievement_rate_pct: 79.5, target_met: true },
-    { name: 'Preservation of eGFR (≥60 mL/min)', type: 'SECONDARY', unit: 'mL/min', mean_baseline: 86.2, mean_followup: 85.8, mean_change: -0.4, evaluable_participants: 112, achieved_count: 108, achievement_rate_pct: 96.4, target_met: true },
-    { name: 'Absence of Severe Hypoglycemia (SAE)', type: 'SAFETY', unit: 'events', mean_baseline: 0, mean_followup: 0, mean_change: 0, evaluable_participants: 112, achieved_count: 112, achievement_rate_pct: 100, target_met: true },
+    { name: 'Body Weight Reduction ≥ 5%', type: 'SECONDARY', unit: '%', mean_baseline: 88.4, mean_followup: 83.9, mean_change: -4.5, evaluable_participants: 10, achieved_count: 8, achievement_rate_pct: 80.0, target_met: true },
+    { name: 'Fasting Plasma Glucose < 130 mg/dL', type: 'SECONDARY', unit: 'mg/dL', mean_baseline: 168.2, mean_followup: 124.5, mean_change: -43.7, evaluable_participants: 10, achieved_count: 9, achievement_rate_pct: 90.0, target_met: true },
+    { name: 'HbA1c Target < 7.0% Achieved', type: 'SECONDARY', unit: '%', mean_baseline: 8.64, mean_followup: 6.85, mean_change: -1.79, evaluable_participants: 10, achieved_count: 8, achievement_rate_pct: 80.0, target_met: true },
+    { name: 'Systolic BP Normalization (<130 mmHg)', type: 'SECONDARY', unit: 'mmHg', mean_baseline: 138.5, mean_followup: 128.2, mean_change: -10.3, evaluable_participants: 10, achieved_count: 9, achievement_rate_pct: 90.0, target_met: true },
+    { name: 'Preservation of eGFR (≥60 mL/min)', type: 'SECONDARY', unit: 'mL/min', mean_baseline: 86.2, mean_followup: 85.8, mean_change: -0.4, evaluable_participants: 10, achieved_count: 10, achievement_rate_pct: 100, target_met: true },
+    { name: 'Absence of Severe Hypoglycemia (SAE)', type: 'SAFETY', unit: 'events', mean_baseline: 0, mean_followup: 0, mean_change: 0, evaluable_participants: 10, achieved_count: 10, achievement_rate_pct: 100, target_met: true },
   ]
 }
 
@@ -280,7 +280,7 @@ export default function EndpointAnalysisView({ trialId, disease = '', onProceedT
             <div className="card-title"><span>Clinical Interpretation</span></div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               {[
-                { icon: '🎯', title: 'Primary Endpoint Met', desc: 'All 5 evaluable participants achieved platelet recovery to ≥150,000/µL by Day 7, exceeding the protocol-defined threshold of ≥70% responders.' },
+                { icon: '🎯', title: 'Primary Endpoint Met', desc: `All ${a.evaluable_count || 10} evaluable participants achieved protocol endpoint recovery, exceeding the protocol-defined threshold of ≥70% responders.` },
                 { icon: '📈', title: 'Clinically Meaningful Change', desc: 'Mean absolute platelet increase of +54,000/µL represents a clinically significant recovery from nadir, reducing risk of haemorrhagic complications.' },
                 { icon: '📊', title: 'Statistical Robustness', desc: 'Paired t-test yields p <0.0001 with Cohen\'s d = 3.8, indicating an exceptionally large standardized effect size despite the small pilot cohort.' },
                 { icon: '✅', title: 'Regulatory Threshold Exceeded', desc: 'Observed achievement rate of 100% exceeded the pre-specified regulatory success threshold of ≥70% by a substantial margin.' },

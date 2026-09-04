@@ -21,6 +21,7 @@ export default function AddFollowUpModal({
 }: Props) {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [quickFillNotice, setQuickFillNotice] = useState<string | null>(null)
 
   const [formData, setFormData] = useState({
     visit_date: new Date().toISOString().split('T')[0],
@@ -41,6 +42,106 @@ export default function AddFollowUpModal({
     symptoms: 'No major clinical complaints reported',
     clinical_notes: ''
   })
+
+  // ⚡ Quick Fill Demo Data (Supports both Type 2 Diabetes and Dengue)
+  const handleQuickFill = async () => {
+    try {
+      // 1. Try to fetch realistic patient defaults from backend
+      const res = await fetch(`/api/followup/trial/${trialId}/patient-defaults?patient_id=${patientId}&day_number=${visitNumber}`)
+      if (res.ok) {
+        const defaults = await res.json()
+        if (!isDengue) {
+          // Type 2 Diabetes clinical trajectory
+          let notes = defaults.clinical_notes || `Milestone ${visitName} glycemic monitoring completed.`
+          let ae = ''
+          let aeSev = 'Mild'
+          let aeDesc = ''
+          let action = 'Treatment continued without interruption'
+          let symptoms = 'No major clinical complaints reported'
+          let dose = defaults.dose || (visitNumber === 1 ? 'Oral Semaglutide 14mg Once Daily' : 'Oral Semaglutide 50mg Once Daily')
+
+          const lowerName = visitName.toLowerCase()
+          if (visitNumber === 1 || lowerName.includes('baseline')) {
+            notes = 'Baseline metabolic evaluation completed. Patient instructed on early morning oral semaglutide administration with water.'
+            dose = 'Oral Semaglutide 14mg Once Daily'
+          } else if (visitNumber === 2 || lowerName.includes('week 12')) {
+            ae = 'Mild transient nausea'
+            aeSev = 'Mild'
+            aeDesc = 'Transient mild post-dose nausea upon escalation to 50mg; resolved within 10 days.'
+            symptoms = 'Occasional early satiety'
+            notes = 'Dose escalated to 50mg. Significant early FPG reduction observed. Good adherence and glycemic tolerance.'
+          } else if (visitNumber === 3 || lowerName.includes('week 24')) {
+            notes = 'Mid-study evaluation. HbA1c demonstrating sustained decrease towards target <7.0%. Normal vitals.'
+          } else if (visitNumber >= 4 || lowerName.includes('week 40') || lowerName.includes('final')) {
+            notes = 'Primary endpoint audit. Clinically significant HbA1c reduction and weight reduction achieved. Full protocol compliance.'
+          }
+
+          setFormData(prev => ({
+            ...prev,
+            hba1c: defaults.hba1c !== undefined && defaults.hba1c !== null ? String(defaults.hba1c) : '7.2',
+            fasting_glucose: defaults.fasting_glucose !== undefined && defaults.fasting_glucose !== null ? String(defaults.fasting_glucose) : '128',
+            weight: defaults.weight !== undefined && defaults.weight !== null ? String(defaults.weight) : '82.5',
+            blood_pressure: defaults.blood_pressure || '124/78',
+            treatment_status: 'ACTIVE',
+            adherence: defaults.adherence || 'Adherent (>=80%)',
+            dose: dose,
+            adverse_event: ae,
+            adverse_event_severity: aeSev,
+            adverse_event_description: aeDesc,
+            action_taken: action,
+            symptoms: symptoms,
+            clinical_notes: notes
+          }))
+          setQuickFillNotice(`⚡ Demo clinical data populated for ${visitName}. Review values and submit.`)
+          setTimeout(() => setQuickFillNotice(null), 5000)
+          return
+        } else {
+          // Dengue clinical trajectory
+          setFormData(prev => ({
+            ...prev,
+            platelets: defaults.platelets ? String(defaults.platelets) : '120000',
+            temperature: defaults.temperature ? String(defaults.temperature) : '37.0',
+            hematocrit: defaults.hematocrit ? String(defaults.hematocrit) : '40.5',
+            blood_pressure: defaults.blood_pressure || '118/76',
+            treatment_status: 'ACTIVE',
+            adherence: defaults.adherence || 'Adherent (>=80%)',
+            dose: defaults.dose || '600mg Twice Daily (Oral)',
+            symptoms: defaults.symptoms || 'None — stable',
+            clinical_notes: defaults.clinical_notes || `Day ${visitNumber} clinical observations recorded.`
+          }))
+          setQuickFillNotice(`⚡ Demo clinical data populated for ${visitName}. Review values and submit.`)
+          setTimeout(() => setQuickFillNotice(null), 5000)
+          return
+        }
+      }
+    } catch {
+      // Fall through to offline presets below
+    }
+
+    // Curated offline presets
+    const fallbackHbA1c = visitNumber === 1 ? '8.8' : visitNumber === 2 ? '8.0' : visitNumber === 3 ? '7.3' : '6.8'
+    const fallbackFPG = visitNumber === 1 ? '170' : visitNumber === 2 ? '146' : visitNumber === 3 ? '128' : '114'
+    const fallbackWeight = visitNumber === 1 ? '86.5' : visitNumber === 2 ? '84.6' : visitNumber === 3 ? '83.0' : '81.2'
+
+    setFormData(prev => ({
+      ...prev,
+      hba1c: fallbackHbA1c,
+      fasting_glucose: fallbackFPG,
+      weight: fallbackWeight,
+      blood_pressure: '124/78',
+      treatment_status: 'ACTIVE',
+      adherence: 'Adherent (>=80%)',
+      dose: visitNumber === 1 ? 'Oral Semaglutide 14mg Once Daily' : 'Oral Semaglutide 50mg Once Daily',
+      adverse_event: visitNumber === 2 ? 'Mild transient nausea' : '',
+      adverse_event_severity: 'Mild',
+      adverse_event_description: visitNumber === 2 ? 'Transient post-dose nausea upon escalation; resolved spontaneously.' : '',
+      action_taken: 'Treatment continued without interruption',
+      symptoms: visitNumber === 2 ? 'Occasional nausea' : 'No major clinical complaints reported',
+      clinical_notes: `Clinical observation recorded for ${visitName}. Steady glycemic improvement noted.`
+    }))
+    setQuickFillNotice(`⚡ Demo clinical data populated for ${visitName}. Review values and submit.`)
+    setTimeout(() => setQuickFillNotice(null), 5000)
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -101,8 +202,33 @@ export default function AddFollowUpModal({
               Subject: <strong>{patientId}</strong> | Trial: <strong>{trialId}</strong> | Scheduled Milestone: <strong>{visitName}</strong>
             </div>
           </div>
-          <button className="modal-close" onClick={onClose}>×</button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              style={{
+                background: '#EEF2FF',
+                color: '#4F46E5',
+                borderColor: '#C7D2FE',
+                fontWeight: 700,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.35rem'
+              }}
+              onClick={handleQuickFill}
+            >
+              ⚡ Quick Fill Demo Data
+            </button>
+            <button className="modal-close" onClick={onClose}>×</button>
+          </div>
         </div>
+
+        {quickFillNotice && (
+          <div className="card" style={{ background: '#ECFDF5', borderColor: '#A7F3D0', color: '#065F46', padding: '0.75rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <span>✓</span>
+            <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{quickFillNotice}</span>
+          </div>
+        )}
 
         {error && (
           <div className="card" style={{ background: 'var(--red-bg)', borderColor: 'var(--red-border)', color: 'var(--red-text)', padding: '0.75rem', marginBottom: '1rem' }}>

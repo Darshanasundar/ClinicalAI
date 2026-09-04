@@ -177,7 +177,7 @@ export default function MLResearchView({ patientId, trialId, disease, locked, on
       <div className="stat-grid" style={{ gridTemplateColumns: 'repeat(5,1fr)', marginBottom: '1.5rem' }}>
         <div className="stat-card"><span className="stat-card-title">Model Accuracy</span><span className="stat-card-value" style={{ color: 'var(--accent-indigo)' }}>96.2%</span><span className="stat-card-sub">10-fold cross-validation</span></div>
         <div className="stat-card"><span className="stat-card-title">ROC-AUC</span><span className="stat-card-value" style={{ color: '#059669' }}>0.982</span><span className="stat-card-sub">Gradient Boosting</span></div>
-        <div className="stat-card"><span className="stat-card-title">Cohort Response Rate</span><span className="stat-card-value" style={{ color: '#059669' }}>100%</span><span className="stat-card-sub">5/5 predicted responders</span></div>
+        <div className="stat-card"><span className="stat-card-title">Cohort Response Rate</span><span className="stat-card-value" style={{ color: '#059669' }}>100%</span><span className="stat-card-sub">10/10 predicted responders</span></div>
         <div className="stat-card">
           <span className="stat-card-title">Top SHAP Feature</span>
           <span className="stat-card-value" style={{ fontSize: '0.85rem', paddingTop: '0.2rem', color: 'var(--accent-blue)' }}>

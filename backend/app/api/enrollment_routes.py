@@ -10,6 +10,15 @@ router = APIRouter()
 _ENROLLMENT_REGISTRY: Dict[str, Dict[str, Any]] = {}
 
 
+def clear_enrollment_records(trial_id: str) -> int:
+    """Clear in-memory enrollment records for a given trial ID."""
+    trial_id = trial_id.strip().upper()
+    keys_to_remove = [k for k, v in _ENROLLMENT_REGISTRY.items() if v.get("trial_id", "").strip().upper() == trial_id]
+    for k in keys_to_remove:
+        _ENROLLMENT_REGISTRY.pop(k, None)
+    return len(keys_to_remove)
+
+
 class EnrollRequest(BaseModel):
     trial_id: str
     patient_ids: List[str]

@@ -41,6 +41,9 @@ export default function TrialFollowUpDashboard({ trialId, disease, onSelectPatie
   const [search, setSearch] = useState('')
   const [activeModalPatient, setActiveModalPatient] = useState<string | null>(null)
   const [activeModalVisit, setActiveModalVisit] = useState<string>('Baseline')
+  const [quickFillingPatient, setQuickFillingPatient] = useState<string | null>(null)
+  const [quickFillingAll, setQuickFillingAll] = useState(false)
+  const [quickFillNotice, setQuickFillNotice] = useState<string | null>(null)
 
   const isDengue = trialId.includes('4935801') || disease.toLowerCase().includes('dengue')
 
@@ -56,6 +59,170 @@ export default function TrialFollowUpDashboard({ trialId, disease, onSelectPatie
       console.error('Error fetching follow-up dashboard:', err)
     } finally {
       setLoading(false)
+    }
+  }
+
+  // ⚡ Quick Fill single patient milestone
+  const handleQuickFillPatient = async (p: PatientRow) => {
+    setQuickFillingPatient(p.patient_id)
+    try {
+      const dayNum = (p.completed_count || 0) + 1
+      let defaults: any = null
+      try {
+        const res = await fetch(`/api/followup/trial/${trialId}/patient-defaults?patient_id=${p.patient_id}&day_number=${dayNum}`)
+        if (res.ok) defaults = await res.json()
+      } catch {}
+
+      const visitName = p.current_visit || (dayNum === 1 ? 'Baseline' : `Week ${dayNum * 12}`)
+      const payload = {
+        patient_id: p.patient_id,
+        trial_id: trialId,
+        visit_name: visitName,
+        visit_number: dayNum,
+        visit_date: new Date().toISOString().split('T')[0],
+        hba1c: defaults?.hba1c ?? (dayNum === 1 ? 8.8 : dayNum === 2 ? 8.0 : dayNum === 3 ? 7.3 : 6.8),
+        fasting_glucose: defaults?.fasting_glucose ?? (dayNum === 1 ? 170 : dayNum === 2 ? 146 : dayNum === 3 ? 128 : 114),
+        weight: defaults?.weight ?? (dayNum === 1 ? 86.5 : dayNum === 2 ? 84.6 : dayNum === 3 ? 83.0 : 81.2),
+        blood_pressure: defaults?.blood_pressure || '124/78',
+        treatment_status: 'ACTIVE',
+        adherence: defaults?.adherence || 'Adherent (>=80%)',
+        dose: defaults?.dose || (dayNum === 1 ? 'Oral Semaglutide 14mg Once Daily' : 'Oral Semaglutide 50mg Once Daily'),
+        adverse_event: dayNum === 2 ? 'Mild transient nausea' : null,
+        adverse_event_severity: dayNum === 2 ? 'Mild' : null,
+        adverse_event_description: dayNum === 2 ? 'Transient post-dose nausea upon escalation; resolved spontaneously.' : null,
+        action_taken: 'Treatment continued without interruption',
+        symptoms: dayNum === 2 ? 'Occasional nausea' : 'No major clinical complaints reported',
+        clinical_notes: defaults?.clinical_notes || `Clinical observation recorded for ${visitName}. Steady glycemic improvement noted.`
+      }
+
+      const res = await fetch('/api/followup/record', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+      if (!res.ok) throw new Error('Failed to record follow-up')
+
+      setQuickFillNotice(`✓ Follow-up for ${p.patient_id} (${visitName}) recorded successfully!`)
+      setTimeout(() => setQuickFillNotice(null), 4000)
+      await fetchDashboard()
+    } catch (err: any) {
+      console.error('Error quick-filling patient:', err)
+      alert(`Quick Fill failed: ${err.message || 'Unknown error'}`)
+    } finally {
+      setQuickFillingPatient(null)
+    }
+  }
+
+  // ⚡ Quick Fill current milestone for all active patients
+  const handleQuickFillCurrentMilestoneAll = async () => {
+    const pending = (data?.patients || []).filter(p => p.treatment_status === 'Active' && p.completed_count < 5)
+    if (pending.length === 0) return
+
+    setQuickFillingAll(true)
+    try {
+      for (const p of pending) {
+        const dayNum = (p.completed_count || 0) + 1
+        const visitName = p.current_visit || (dayNum === 1 ? 'Baseline' : `Week ${dayNum * 12}`)
+        let defaults: any = null
+        try {
+          const res = await fetch(`/api/followup/trial/${trialId}/patient-defaults?patient_id=${p.patient_id}&day_number=${dayNum}`)
+          if (res.ok) defaults = await res.json()
+        } catch {}
+
+        const payload = {
+          patient_id: p.patient_id,
+          trial_id: trialId,
+          visit_name: visitName,
+          visit_number: dayNum,
+          visit_date: new Date().toISOString().split('T')[0],
+          hba1c: defaults?.hba1c ?? (dayNum === 1 ? 8.8 : dayNum === 2 ? 8.0 : dayNum === 3 ? 7.3 : 6.8),
+          fasting_glucose: defaults?.fasting_glucose ?? (dayNum === 1 ? 170 : dayNum === 2 ? 146 : dayNum === 3 ? 128 : 114),
+          weight: defaults?.weight ?? (dayNum === 1 ? 86.5 : dayNum === 2 ? 84.6 : dayNum === 3 ? 83.0 : 81.2),
+          blood_pressure: defaults?.blood_pressure || '124/78',
+          treatment_status: 'ACTIVE',
+          adherence: defaults?.adherence || 'Adherent (>=80%)',
+          dose: defaults?.dose || (dayNum === 1 ? 'Oral Semaglutide 14mg Once Daily' : 'Oral Semaglutide 50mg Once Daily'),
+          adverse_event: dayNum === 2 ? 'Mild transient nausea' : null,
+          adverse_event_severity: dayNum === 2 ? 'Mild' : null,
+          adverse_event_description: dayNum === 2 ? 'Transient post-dose nausea upon escalation; resolved spontaneously.' : null,
+          action_taken: 'Treatment continued without interruption',
+          symptoms: dayNum === 2 ? 'Occasional nausea' : 'No major clinical complaints reported',
+          clinical_notes: defaults?.clinical_notes || `Clinical observation recorded for ${visitName}. Steady glycemic improvement noted.`
+        }
+
+        await fetch('/api/followup/record', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        })
+      }
+
+      setQuickFillNotice(`✓ Auto-filled current milestone for all ${pending.length} active subjects!`)
+      setTimeout(() => setQuickFillNotice(null), 5000)
+      await fetchDashboard()
+    } catch (err: any) {
+      console.error('Error quick-filling all subjects:', err)
+      alert(`Bulk Quick Fill error: ${err.message}`)
+    } finally {
+      setQuickFillingAll(false)
+    }
+  }
+
+  // 🚀 Auto-complete entire follow-up protocol across all subjects
+  const handleCompleteFullTrialAll = async () => {
+    const pending = (data?.patients || []).filter(p => p.treatment_status === 'Active' && p.completed_count < 5)
+    if (pending.length === 0) return
+
+    setQuickFillingAll(true)
+    try {
+      for (const p of pending) {
+        const startDay = (p.completed_count || 0) + 1
+        for (let dayNum = startDay; dayNum <= 5; dayNum++) {
+          const visitNames = ['Baseline', 'Week 12', 'Week 24', 'Week 40 (Primary Endpoint)', 'Final Assessment']
+          const visitName = visitNames[dayNum - 1] || `Visit ${dayNum}`
+          let defaults: any = null
+          try {
+            const res = await fetch(`/api/followup/trial/${trialId}/patient-defaults?patient_id=${p.patient_id}&day_number=${dayNum}`)
+            if (res.ok) defaults = await res.json()
+          } catch {}
+
+          const payload = {
+            patient_id: p.patient_id,
+            trial_id: trialId,
+            visit_name: visitName,
+            visit_number: dayNum,
+            visit_date: new Date().toISOString().split('T')[0],
+            hba1c: defaults?.hba1c ?? (dayNum === 1 ? 8.8 : dayNum === 2 ? 8.0 : dayNum === 3 ? 7.3 : dayNum === 4 ? 6.8 : 6.7),
+            fasting_glucose: defaults?.fasting_glucose ?? (dayNum === 1 ? 170 : dayNum === 2 ? 146 : dayNum === 3 ? 128 : 114),
+            weight: defaults?.weight ?? (dayNum === 1 ? 86.5 : dayNum === 2 ? 84.6 : dayNum === 3 ? 83.0 : 81.2),
+            blood_pressure: defaults?.blood_pressure || '124/78',
+            treatment_status: 'ACTIVE',
+            adherence: defaults?.adherence || 'Adherent (>=80%)',
+            dose: defaults?.dose || (dayNum === 1 ? 'Oral Semaglutide 14mg Once Daily' : 'Oral Semaglutide 50mg Once Daily'),
+            adverse_event: dayNum === 2 ? 'Mild transient nausea' : null,
+            adverse_event_severity: dayNum === 2 ? 'Mild' : null,
+            adverse_event_description: dayNum === 2 ? 'Transient post-dose nausea upon escalation; resolved spontaneously.' : null,
+            action_taken: 'Treatment continued without interruption',
+            symptoms: dayNum === 2 ? 'Occasional nausea' : 'No major clinical complaints reported',
+            clinical_notes: defaults?.clinical_notes || `Clinical observation recorded for ${visitName}. Steady glycemic improvement noted.`
+          }
+
+          await fetch('/api/followup/record', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          })
+        }
+      }
+
+      setQuickFillNotice(`✓ Full trial protocol auto-completed for all ${pending.length} subjects! Ready for endpoint analysis.`)
+      setTimeout(() => setQuickFillNotice(null), 6000)
+      await fetchDashboard()
+    } catch (err: any) {
+      console.error('Error completing trial protocol:', err)
+      alert(`Protocol completion error: ${err.message}`)
+    } finally {
+      setQuickFillingAll(false)
     }
   }
 
@@ -145,6 +312,60 @@ export default function TrialFollowUpDashboard({ trialId, disease, onSelectPatie
           </span>
         </div>
       </div>
+
+      {/* ⚡ Quick Fill Demo Data Banner */}
+      {!isDengue && (data?.patients || []).some(p => p.treatment_status === 'Active' && p.completed_count < 5) && (
+        <div
+          className="card"
+          style={{
+            background: 'linear-gradient(135deg, #EEF2FF 0%, #E0E7FF 100%)',
+            border: '1px solid #C7D2FE',
+            padding: '1rem 1.25rem',
+            marginBottom: '1rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '1rem',
+            borderRadius: '10px'
+          }}
+        >
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800, color: '#3730A3', fontSize: '1rem' }}>
+              <span>⚡ Quick Fill Demo Data (Type 2 Diabetes)</span>
+              <span className="badge badge-purple" style={{ fontSize: '0.72rem' }}>Oral Semaglutide Protocol</span>
+            </div>
+            <div style={{ fontSize: '0.83rem', color: '#4338CA', marginTop: '0.25rem' }}>
+              Instantly record realistic longitudinal follow-up milestones (HbA1c, FPG, weight change) for enrolled diabetes participants.
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <button
+              className="btn btn-sm"
+              style={{ background: '#4F46E5', color: 'white', fontWeight: 700 }}
+              onClick={handleQuickFillCurrentMilestoneAll}
+              disabled={quickFillingAll}
+            >
+              {quickFillingAll ? 'Populating...' : '⚡ Quick Fill Current Milestone (All)'}
+            </button>
+            <button
+              className="btn btn-sm"
+              style={{ background: '#059669', color: 'white', fontWeight: 700 }}
+              onClick={handleCompleteFullTrialAll}
+              disabled={quickFillingAll}
+            >
+              {quickFillingAll ? 'Completing Protocol...' : '🚀 Complete Full Protocol (All Milestones)'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {quickFillNotice && (
+        <div className="card" style={{ background: '#ECFDF5', borderColor: '#A7F3D0', color: '#065F46', padding: '0.75rem 1.25rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span>✓</span>
+          <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{quickFillNotice}</span>
+        </div>
+      )}
 
       {/* Filter and Search Bar */}
       <div className="card" style={{ padding: '1rem 1.25rem' }}>
@@ -271,6 +492,23 @@ export default function TrialFollowUpDashboard({ trialId, disease, onSelectPatie
                         >
                           + Data
                         </button>
+                        {!isDengue && (
+                          <button
+                            className="btn btn-sm"
+                            style={{
+                              background: '#EEF2FF',
+                              color: '#4F46E5',
+                              borderColor: '#C7D2FE',
+                              fontWeight: 600,
+                              whiteSpace: 'nowrap'
+                            }}
+                            disabled={quickFillingPatient === p.patient_id || quickFillingAll || p.treatment_status === 'Completed' || p.completed_count >= 5}
+                            onClick={() => handleQuickFillPatient(p)}
+                            title={`Quick fill demo data for ${p.current_visit}`}
+                          >
+                            {quickFillingPatient === p.patient_id ? 'Filling...' : '⚡ Quick Fill'}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 
 export interface TrialSummary {
   trial_id: string
@@ -47,6 +47,9 @@ export interface MatchCandidate {
 interface Props {
   disease?: string
   selectedTrialId?: string
+  candidates?: MatchCandidate[] | null
+  cohortSummary?: any | null
+  onCohortSummaryChange?: (summary: any | null) => void
   onTrialSelect?: (trialId: string, disease: string) => void
   onMatchingComplete: (results: MatchCandidate[], trialId: string) => void
   onProceedToReview?: () => void
@@ -54,6 +57,9 @@ interface Props {
 
 export default function PatientMatchingView({
   selectedTrialId = 'NCT05502562',
+  candidates: propsCandidates,
+  cohortSummary: propsCohortSummary,
+  onCohortSummaryChange,
   onTrialSelect,
   onMatchingComplete,
   onProceedToReview,
@@ -66,9 +72,23 @@ export default function PatientMatchingView({
   const [matching, setMatching] = useState(false)
   const [matchingStage, setMatchingStage] = useState<string>('')
   const [error, setError] = useState<string | null>(null)
-  const [candidates, setCandidates] = useState<MatchCandidate[] | null>(null)
-  const [cohortSummary, setCohortSummary] = useState<any>(null)
+  const [localCandidates, setLocalCandidates] = useState<MatchCandidate[] | null>(null)
+  const [localCohortSummary, setLocalCohortSummary] = useState<any>(null)
   const [inspectingCandidate, setInspectingCandidate] = useState<MatchCandidate | null>(null)
+
+  const candidates = propsCandidates !== undefined ? propsCandidates : localCandidates
+  const setCandidates = (next: MatchCandidate[] | null) => {
+    setLocalCandidates(next)
+    if (next) onMatchingComplete(next, currentTrialId)
+  }
+
+  const cohortSummary = propsCohortSummary !== undefined ? propsCohortSummary : localCohortSummary
+  const setCohortSummary = (next: any | null) => {
+    setLocalCohortSummary(next)
+    if (onCohortSummaryChange) onCohortSummaryChange(next)
+  }
+
+  const prevTrialRef = useRef(currentTrialId)
 
   // 1. Fetch available trials dynamically from backend registry
   useEffect(() => {
@@ -94,10 +114,15 @@ export default function PatientMatchingView({
   // 2. Fetch selected trial details & canonical structured criteria
   useEffect(() => {
     if (!currentTrialId) return
+    const trialChanged = prevTrialRef.current !== currentTrialId
+    prevTrialRef.current = currentTrialId
+
     setLoadingDetails(true)
     setError(null)
-    setCandidates(null)
-    setCohortSummary(null)
+    if (trialChanged) {
+      setCandidates(null)
+      setCohortSummary(null)
+    }
 
     fetch(`/api/trials/${currentTrialId}`)
       .then(res => {

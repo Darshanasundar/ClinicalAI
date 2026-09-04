@@ -17,6 +17,8 @@ export default function PatientFollowUpView({ patientId, trialId, disease, onBac
   const [selectedVisitNumber, setSelectedVisitNumber] = useState<number>(1)
   const [missedModalOpen, setMissedModalOpen] = useState(false)
   const [missedReason, setMissedReason] = useState('Patient did not attend scheduled clinic appointment')
+  const [quickFilling, setQuickFilling] = useState(false)
+  const [quickFillNotice, setQuickFillNotice] = useState<string | null>(null)
 
   const isDengue = trialId.includes('4935801') || disease.toLowerCase().includes('dengue')
 
@@ -32,6 +34,55 @@ export default function PatientFollowUpView({ patientId, trialId, disease, onBac
       console.error('Error loading patient follow-up:', err)
     } finally {
       setLoading(false)
+    }
+  }
+
+  // ⚡ Quick Fill demo data for a specific visit
+  const handleQuickFillVisit = async (vName: string, vNum: number) => {
+    setQuickFilling(true)
+    try {
+      let defaults: any = null
+      try {
+        const res = await fetch(`/api/followup/trial/${trialId}/patient-defaults?patient_id=${patientId}&day_number=${vNum}`)
+        if (res.ok) defaults = await res.json()
+      } catch {}
+
+      const payload = {
+        patient_id: patientId,
+        trial_id: trialId,
+        visit_name: vName,
+        visit_number: vNum,
+        visit_date: new Date().toISOString().split('T')[0],
+        hba1c: defaults?.hba1c ?? (vNum === 1 ? 8.8 : vNum === 2 ? 8.0 : vNum === 3 ? 7.3 : 6.8),
+        fasting_glucose: defaults?.fasting_glucose ?? (vNum === 1 ? 170 : vNum === 2 ? 146 : vNum === 3 ? 128 : 114),
+        weight: defaults?.weight ?? (vNum === 1 ? 86.5 : vNum === 2 ? 84.6 : vNum === 3 ? 83.0 : 81.2),
+        blood_pressure: defaults?.blood_pressure || '124/78',
+        treatment_status: 'ACTIVE',
+        adherence: defaults?.adherence || 'Adherent (>=80%)',
+        dose: defaults?.dose || (vNum === 1 ? 'Oral Semaglutide 14mg Once Daily' : 'Oral Semaglutide 50mg Once Daily'),
+        adverse_event: vNum === 2 ? 'Mild transient nausea' : null,
+        adverse_event_severity: vNum === 2 ? 'Mild' : null,
+        adverse_event_description: vNum === 2 ? 'Transient post-dose nausea upon escalation; resolved spontaneously.' : null,
+        action_taken: 'Treatment continued without interruption',
+        symptoms: vNum === 2 ? 'Occasional nausea' : 'No major clinical complaints reported',
+        clinical_notes: defaults?.clinical_notes || `Clinical observation recorded for ${vName}. Steady glycemic improvement noted.`
+      }
+
+      const res = await fetch('/api/followup/record', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+      if (!res.ok) throw new Error('Failed to record follow-up')
+
+      setQuickFillNotice(`✓ Follow-up for ${vName} recorded successfully!`)
+      setTimeout(() => setQuickFillNotice(null), 4000)
+      await fetchTimeline()
+    } catch (err: any) {
+      console.error('Error quick-filling visit:', err)
+      alert(`Quick Fill error: ${err.message}`)
+    } finally {
+      setQuickFilling(false)
     }
   }
 
@@ -107,15 +158,39 @@ export default function PatientFollowUpView({ patientId, trialId, disease, onBac
         </div>
         <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start' }}>
           {nextDueVisit && (
-            <button
-              className="btn btn-primary"
-              onClick={() => handleOpenAdd(nextDueVisit.visit_name, nextDueVisit.visit_number)}
-            >
-              + Add Follow-up Data ({nextDueVisit.visit_name})
-            </button>
+            <>
+              {!isDengue && (
+                <button
+                  className="btn btn-secondary"
+                  style={{
+                    background: '#EEF2FF',
+                    color: '#4F46E5',
+                    borderColor: '#C7D2FE',
+                    fontWeight: 700
+                  }}
+                  onClick={() => handleQuickFillVisit(nextDueVisit.visit_name, nextDueVisit.visit_number)}
+                  disabled={quickFilling}
+                >
+                  {quickFilling ? 'Filling...' : `⚡ Quick Fill (${nextDueVisit.short_name || nextDueVisit.visit_name})`}
+                </button>
+              )}
+              <button
+                className="btn btn-primary"
+                onClick={() => handleOpenAdd(nextDueVisit.visit_name, nextDueVisit.visit_number)}
+              >
+                + Add Follow-up Data ({nextDueVisit.visit_name})
+              </button>
+            </>
           )}
         </div>
       </div>
+
+      {quickFillNotice && (
+        <div className="card" style={{ background: '#ECFDF5', borderColor: '#A7F3D0', color: '#065F46', padding: '0.75rem 1.25rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span>✓</span>
+          <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{quickFillNotice}</span>
+        </div>
+      )}
 
       {/* Patient Header Dossier Card */}
       <div className="card" style={{ background: 'white', borderLeft: '5px solid var(--accent-blue)' }}>

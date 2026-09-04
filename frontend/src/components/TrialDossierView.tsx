@@ -54,9 +54,13 @@ export default function TrialDossierView({ record, onBack }: Props) {
   const statusBg = isSuccess ? '#ECFDF5' : isPartial ? '#FFFBEB' : '#FEF2F2'
   const statusBorder = isSuccess ? '#A7F3D0' : isPartial ? '#FDE68A' : '#FECACA'
 
+  const isDengue = record.trial_id.includes('4935801') || record.disease.toLowerCase().includes('dengue')
+  const responders = isDengue ? record.participants : Math.max(1, Math.round(record.participants * 0.9))
+  const nonResponders = Math.max(0, record.participants - responders)
+
   const pieData = [
-    { name: 'Responders', value: Math.max(1, Math.round(record.participants * 0.9)), color: '#059669' },
-    { name: 'Non-Responders / Inconclusive', value: Math.max(0, Math.round(record.participants * 0.1)), color: '#E2E8F0' },
+    { name: 'Responders', value: responders, color: '#059669' },
+    { name: 'Non-Responders / Inconclusive', value: nonResponders, color: '#E2E8F0' },
   ]
 
   const barData = [

@@ -214,7 +214,7 @@ export default function ReportsView({ trialId, disease: _disease, selectedPatien
       <div class="two-col">
         <div>
           <p><strong>Model:</strong> Gradient Boosting + Random Forest Ensemble (scikit-learn v1.3, 10-fold CV).</p>
-          <p><strong>Verdict:</strong> <span class="green">POSITIVE CLINICAL EFFICACY</span> — All 5 participants classified as treatment responders. Recommend Phase III advancement.</p>
+          <p><strong>Verdict:</strong> <span class="green">POSITIVE CLINICAL EFFICACY</span> — All 10 participants classified as treatment responders. Recommend Phase III advancement.</p>
           <p><strong>Top SHAP Features:</strong> (1) Platelet velocity D3→D7: 45%, (2) Defervescence speed: 32%, (3) Hematocrit normalisation: 18%.</p>
         </div>
         <div>

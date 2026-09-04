@@ -1,10 +1,15 @@
 import { useState } from 'react'
 import ConfirmDialog from './ConfirmDialog'
+import PatientCommunicationLog from './PatientCommunicationLog'
 import type { MatchCandidate } from '../types/matching'
 
 interface Props {
   candidates: MatchCandidate[]
   trialId: string
+  reviewDecisions?: Record<string, 'APPROVED' | 'REJECTED'>
+  onReviewDecisionsChange?: (decisions: Record<string, 'APPROVED' | 'REJECTED'>) => void
+  selectedIds?: Set<string>
+  onSelectedIdsChange?: (ids: Set<string>) => void
   onProceedToEnrollment: (approvedPatientIds: string[]) => void
   onNavigateToMatching?: () => void
 }
@@ -12,13 +17,30 @@ interface Props {
 export default function EligibilityReviewView({
   candidates,
   trialId,
+  reviewDecisions: propsDecisions,
+  onReviewDecisionsChange,
+  selectedIds: propsSelectedIds,
+  onSelectedIdsChange,
   onProceedToEnrollment,
   onNavigateToMatching
 }: Props) {
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
-  const [reviewDecisions, setReviewDecisions] = useState<Record<string, 'APPROVED' | 'REJECTED'>>({})
+  const [localSelectedIds, setLocalSelectedIds] = useState<Set<string>>(new Set())
+  const [localReviewDecisions, setLocalReviewDecisions] = useState<Record<string, 'APPROVED' | 'REJECTED'>>({})
   const [selectedForDetail, setSelectedForDetail] = useState<MatchCandidate | null>(null)
+  const [auditTab, setAuditTab] = useState<'criteria' | 'communications'>('criteria')
   const [showEnrollConfirm, setShowEnrollConfirm] = useState(false)
+
+  const selectedIds = propsSelectedIds ?? localSelectedIds
+  const setSelectedIds = (next: Set<string>) => {
+    if (onSelectedIdsChange) onSelectedIdsChange(next)
+    else setLocalSelectedIds(next)
+  }
+
+  const reviewDecisions = propsDecisions ?? localReviewDecisions
+  const setReviewDecisions = (next: Record<string, 'APPROVED' | 'REJECTED'>) => {
+    if (onReviewDecisionsChange) onReviewDecisionsChange(next)
+    else setLocalReviewDecisions(next)
+  }
 
   const isDengue = trialId.includes('4935801')
 
@@ -256,47 +278,74 @@ export default function EligibilityReviewView({
               <h2 className="modal-title">Eligibility Criteria Audit: {selectedForDetail.patient_id}</h2>
               <button className="modal-close" onClick={() => setSelectedForDetail(null)}>×</button>
             </div>
-            <div style={{ marginBottom: '1.25rem' }}>
-              <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1rem' }}>
-                <span className="badge badge-blue">Compatibility Score: {selectedForDetail.match_score.toFixed(1)} / 100</span>
-                <span className={`badge ${selectedForDetail.eligibility_status === 'POTENTIALLY_ELIGIBLE' ? 'badge-green' : selectedForDetail.eligibility_status === 'NEEDS_REVIEW' ? 'badge-amber' : 'badge-red'}`}>
-                  {selectedForDetail.eligibility_status === 'POTENTIALLY_ELIGIBLE' ? 'Potentially Eligible' : selectedForDetail.eligibility_status === 'NEEDS_REVIEW' ? 'Needs Review' : 'Ineligible'}
-                </span>
-                <span>Demographics: {selectedForDetail.demographics.age} yrs, {selectedForDetail.demographics.gender} ({selectedForDetail.demographics.location})</span>
-              </div>
-
-              <h4 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--primary-navy)' }}>
-                Detailed Criteria Checklist:
-              </h4>
-              <div className="table-container">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Criterion Description</th>
-                      <th>Type</th>
-                      <th>Observed Patient Value</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {selectedForDetail.criteria_detail.map((crit: any, idx) => (
-                      <tr key={idx}>
-                        <td style={{ fontSize: '0.8rem' }}>{crit.description || crit.criterion || crit.source_text}</td>
-                        <td style={{ textTransform: 'capitalize', fontSize: '0.78rem' }}>{crit.type}</td>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
-                          {typeof crit.patient_value === 'object' ? JSON.stringify(crit.patient_value) : String(crit.patient_value ?? 'N/A')}
-                        </td>
-                        <td>
-                          <span className={`badge ${crit.status === 'PASS' ? 'badge-green' : crit.status === 'FAIL' ? 'badge-red' : 'badge-amber'}`}>
-                            {crit.status === 'PASS' ? '✓ PASS' : crit.status === 'FAIL' ? '✗ FAIL' : '? UNKNOWN'}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {/* Modal Navigation Tabs */}
+            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', borderBottom: '1px solid var(--border-light)', paddingBottom: '0.5rem' }}>
+              <button
+                type="button"
+                className={`btn btn-sm ${auditTab === 'criteria' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setAuditTab('criteria')}
+              >
+                📋 Criteria Audit Checklist
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${auditTab === 'communications' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setAuditTab('communications')}
+              >
+                💬 Consent & Communications
+              </button>
             </div>
+
+            {auditTab === 'criteria' ? (
+              <div style={{ marginBottom: '1.25rem' }}>
+                <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', marginBottom: '1rem' }}>
+                  <span className="badge badge-blue">Compatibility Score: {selectedForDetail.match_score.toFixed(1)} / 100</span>
+                  <span className={`badge ${selectedForDetail.eligibility_status === 'POTENTIALLY_ELIGIBLE' ? 'badge-green' : selectedForDetail.eligibility_status === 'NEEDS_REVIEW' ? 'badge-amber' : 'badge-red'}`}>
+                    {selectedForDetail.eligibility_status === 'POTENTIALLY_ELIGIBLE' ? 'Potentially Eligible' : selectedForDetail.eligibility_status === 'NEEDS_REVIEW' ? 'Needs Review' : 'Ineligible'}
+                  </span>
+                  <span>Demographics: {selectedForDetail.demographics.age} yrs, {selectedForDetail.demographics.gender} ({selectedForDetail.demographics.location})</span>
+                </div>
+
+                <h4 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--primary-navy)' }}>
+                  Detailed Criteria Checklist:
+                </h4>
+                <div className="table-container">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Criterion Description</th>
+                        <th>Type</th>
+                        <th>Observed Patient Value</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedForDetail.criteria_detail.map((crit: any, idx) => (
+                        <tr key={idx}>
+                          <td style={{ fontSize: '0.8rem' }}>{crit.description || crit.criterion || crit.source_text}</td>
+                          <td style={{ textTransform: 'capitalize', fontSize: '0.78rem' }}>{crit.type}</td>
+                          <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
+                            {typeof crit.patient_value === 'object' ? JSON.stringify(crit.patient_value) : String(crit.patient_value ?? 'N/A')}
+                          </td>
+                          <td>
+                            <span className={`badge ${crit.status === 'PASS' ? 'badge-green' : crit.status === 'FAIL' ? 'badge-red' : 'badge-amber'}`}>
+                              {crit.status === 'PASS' ? '✓ PASS' : crit.status === 'FAIL' ? '✗ FAIL' : '? UNKNOWN'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <div style={{ marginBottom: '1.25rem' }}>
+                <PatientCommunicationLog
+                  patientId={selectedForDetail.patient_id}
+                  trialId={trialId}
+                />
+              </div>
+            )}
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem' }}>
               <button
